@@ -1,0 +1,2671 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#070709" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Cut Pro" />
+    <meta
+      name="description"
+      content="Cut Pro — Studio editor that cuts silences and duplicate retakes, then renders silently in sync."
+    />
+    <title>Cut Pro</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      button:not(:disabled),
+      [role="button"]:not(:disabled) {
+        cursor: pointer;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        background: #070709;
+        color: #f5f5f7;
+      }
+
+      .jumpcut-root,
+      .jumpcut-root * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+      }
+
+      .jumpcut-root {
+        --bg-canvas: #070709;
+        --bg-surface: #0e1015;
+        --bg-elevated: #151820;
+        --bg-card: #1c202a;
+        --border-hair: rgba(255, 255, 255, 0.07);
+        --border-strong: rgba(255, 255, 255, 0.14);
+        --text-primary: #f5f5f7;
+        --text-secondary: #989ea9;
+        --text-muted: #5e6470;
+        --accent: #e5c17b;
+        --accent-strong: #f3d9a4;
+        --accent-soft: rgba(229, 193, 123, 0.14);
+        --accent-border: rgba(229, 193, 123, 0.36);
+        --success: #34d399;
+        --success-soft: rgba(52, 211, 153, 0.12);
+        --danger: #f87171;
+        --danger-soft: rgba(248, 113, 113, 0.12);
+        --dup: #c084fc;
+        --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+        --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        width: 100%;
+        height: 100dvh;
+        overflow: hidden;
+        background: var(--bg-canvas);
+        color: var(--text-primary);
+        font-family: var(--sans);
+        font-size: 13px;
+        line-height: 1.3;
+        overscroll-behavior: none;
+      }
+
+      .app-shell {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        height: 100dvh;
+        overflow: hidden;
+        background: var(--bg-canvas);
+      }
+
+      /* Top Bar */
+      .top-bar {
+        height: 46px;
+        min-height: 46px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 10px;
+        background: linear-gradient(180deg, #12141a 0%, #0d0f14 100%);
+        border-bottom: 1px solid var(--border-hair);
+        gap: 6px;
+        z-index: 20;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap;
+        min-width: 0;
+      }
+
+      .brand-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 0 10px rgba(229, 193, 123, 0.75);
+        flex-shrink: 0;
+      }
+
+      .brand-title {
+        font-weight: 700;
+        font-size: 12.5px;
+        letter-spacing: 0.14em;
+      }
+
+      .brand-badge {
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        padding: 2px 6px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        border: 1px solid var(--accent-border);
+        color: var(--accent-strong);
+      }
+
+      .top-actions {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        flex: 0 0 auto;
+      }
+
+      .btn {
+        height: 30px;
+        padding: 0 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border-hair);
+        background: var(--bg-elevated);
+        color: var(--text-primary);
+        font-family: var(--sans);
+        font-size: 11.5px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        white-space: nowrap;
+        transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+      }
+
+      .btn:hover:not(:disabled) {
+        background: var(--bg-card);
+        border-color: var(--border-strong);
+      }
+
+      .btn:active:not(:disabled) {
+        transform: scale(0.97);
+      }
+
+      .btn:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+
+      .btn-ghost {
+        background: rgba(255, 255, 255, 0.04);
+      }
+
+      .btn-icon-only {
+        width: 30px;
+        padding: 0;
+      }
+
+      .btn-accent {
+        background: linear-gradient(135deg, #f3d9a4 0%, #d4a853 100%);
+        color: #141008;
+        border-color: rgba(255, 240, 200, 0.35);
+        font-weight: 700;
+        box-shadow: 0 2px 12px rgba(229, 193, 123, 0.22);
+      }
+
+      .btn-danger-soft {
+        background: var(--danger-soft);
+        color: #fca5a5;
+        border-color: rgba(248, 113, 113, 0.28);
+      }
+
+      .btn-success-soft {
+        background: var(--success-soft);
+        color: #86efac;
+        border-color: rgba(52, 211, 153, 0.28);
+      }
+
+      /* Video Stage */
+      .stage-wrap {
+        position: relative;
+        flex: 1 1 auto;
+        min-height: 180px;
+        background: #040406;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        border-bottom: 1px solid var(--border-hair);
+      }
+
+      video#previewVideo {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: #040406;
+        display: block;
+      }
+
+      .empty-state {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        padding: 16px;
+        text-align: center;
+        background: radial-gradient(circle at 50% 42%, rgba(229, 193, 123, 0.09), transparent 68%);
+      }
+
+      .empty-state.hidden {
+        display: none;
+      }
+
+      .empty-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(229, 193, 123, 0.1);
+        border: 1px solid var(--accent-border);
+        color: var(--accent-strong);
+      }
+
+      .empty-title {
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      .empty-sub {
+        font-size: 11.5px;
+        color: var(--text-secondary);
+        max-width: 300px;
+        line-height: 1.45;
+      }
+
+      /* Dedicated Timecode Strip below Video */
+      .timecode-strip {
+        height: 28px;
+        min-height: 28px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 12px;
+        background: #0a0b0e;
+        border-bottom: 1px solid var(--border-hair);
+        font-family: var(--mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 10.5px;
+        font-weight: 600;
+      }
+
+      .tc-main {
+        color: var(--text-primary);
+      }
+
+      .tc-kept {
+        color: var(--accent-strong);
+      }
+
+      /* Single-Row Transport Bar (Zero Clipping) */
+      .transport-bar {
+        height: 42px;
+        min-height: 42px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 8px;
+        background: var(--bg-surface);
+        border-bottom: 1px solid var(--border-hair);
+        gap: 4px;
+      }
+
+      .transport-group {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+
+      .icon-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 7px;
+        border: 1px solid var(--border-hair);
+        background: var(--bg-elevated);
+        color: var(--text-primary);
+        font-size: 10px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        transition: background 0.15s ease, transform 0.12s ease;
+      }
+
+      .icon-btn-wide {
+        width: auto;
+        padding: 0 6px;
+        font-family: var(--mono);
+        font-size: 10px;
+      }
+
+      .icon-btn.play-btn {
+        width: 36px;
+        background: linear-gradient(135deg, #f3d9a4 0%, #d4a853 100%);
+        color: #141008;
+        border-color: rgba(255, 240, 200, 0.35);
+      }
+
+      .icon-btn.play-btn .icon-pause {
+        display: none;
+      }
+
+      .icon-btn.play-btn[data-state="playing"] .icon-play {
+        display: none;
+      }
+
+      .icon-btn.play-btn[data-state="playing"] .icon-pause {
+        display: block;
+      }
+
+      .icon-btn:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+
+      .pill-toggle {
+        height: 28px;
+        padding: 0 8px;
+        border-radius: 999px;
+        border: 1px solid var(--border-hair);
+        background: var(--bg-elevated);
+        color: var(--text-secondary);
+        font-family: var(--sans);
+        font-size: 10.5px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        white-space: nowrap;
+      }
+
+      .pill-toggle.active-toggle {
+        border-color: var(--accent-border);
+        background: var(--accent-soft);
+        color: var(--accent-strong);
+      }
+
+      /* Compact & Centered Timeline Section */
+      .timeline-section {
+        position: relative;
+        height: 168px;
+        min-height: 152px;
+        display: flex;
+        flex-direction: column;
+        background: #08090c;
+        overflow: hidden;
+        touch-action: none;
+      }
+
+      .timeline-header {
+        height: 26px;
+        min-height: 26px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 10px;
+        background: var(--bg-surface);
+        border-bottom: 1px solid var(--border-hair);
+        font-size: 10.5px;
+        color: var(--text-secondary);
+        z-index: 12;
+      }
+
+      .zoom-box {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-family: var(--mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .jumpcut-root input[type="range"] {
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+
+      .zoom-box input[type="range"] {
+        width: 72px;
+        height: 14px;
+      }
+
+      .timeline-stage {
+        position: relative;
+        flex: 1;
+        width: 100%;
+        overflow: hidden;
+        cursor: grab;
+        touch-action: none;
+      }
+
+      .timeline-stage:active {
+        cursor: grabbing;
+      }
+
+      canvas#timelineCanvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      .center-playhead-line {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 50%;
+        width: 1.5px;
+        transform: translateX(-0.75px);
+        background: linear-gradient(180deg, #f3d9a4 0%, rgba(229, 193, 123, 0.85) 100%);
+        box-shadow: 0 0 10px rgba(229, 193, 123, 0.75);
+        z-index: 15;
+        pointer-events: none;
+      }
+
+      .center-playhead-cap {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 11px;
+        height: 9px;
+        background: var(--accent-strong);
+        clip-path: polygon(0 0, 100% 0, 50% 100%);
+        z-index: 16;
+        pointer-events: none;
+      }
+
+      /* Quick Action Strip */
+      .quick-strip {
+        height: 40px;
+        min-height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 10px;
+        gap: 6px;
+        background: var(--bg-surface);
+        border-top: 1px solid var(--border-hair);
+        border-bottom: 1px solid var(--border-hair);
+      }
+
+      .quick-strip .btn {
+        flex: 1;
+        height: 28px;
+        padding: 0 6px;
+        font-size: 11px;
+      }
+
+      /* Clean Bottom Dock */
+      .bottom-dock {
+        height: 82px;
+        min-height: 82px;
+        display: flex;
+        flex-direction: column;
+        background: var(--bg-surface);
+        z-index: 20;
+      }
+
+      .dock-tabs {
+        height: 28px;
+        min-height: 28px;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        border-bottom: 1px solid var(--border-hair);
+      }
+
+      .dock-tab {
+        border: none;
+        background: transparent;
+        color: var(--text-secondary);
+        font-family: var(--sans);
+        font-size: 11px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        border-bottom: 2px solid transparent;
+      }
+
+      .dock-tab.active {
+        color: var(--accent-strong);
+        border-bottom-color: var(--accent);
+        background: rgba(229, 193, 123, 0.06);
+      }
+
+      .dock-body {
+        flex: 1;
+        padding: 6px 10px;
+        display: flex;
+        align-items: center;
+        overflow: hidden;
+      }
+
+      .tab-panel {
+        display: none;
+        width: 100%;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+
+      .tab-panel.active {
+        display: flex;
+      }
+
+      #tab-trim .btn {
+        flex: 1;
+        height: 30px;
+        font-size: 10.5px;
+        padding: 0 4px;
+      }
+
+      .clip-chips-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        overflow-x: auto;
+        width: 100%;
+        scrollbar-width: none;
+      }
+
+      .clip-chips-row::-webkit-scrollbar {
+        display: none;
+      }
+
+      .clip-chip {
+        flex: 0 0 auto;
+        height: 36px;
+        padding: 0 9px;
+        border-radius: 8px;
+        border: 1px solid var(--border-hair);
+        background: var(--bg-elevated);
+        color: var(--text-primary);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        font-size: 10px;
+        font-family: var(--mono);
+      }
+
+      .clip-chip.selected {
+        border-color: var(--accent-border);
+        background: var(--accent-soft);
+        color: var(--accent-strong);
+      }
+
+      .clip-chip.deleted {
+        opacity: 0.45;
+        border-style: dashed;
+        border-color: rgba(248, 113, 113, 0.45);
+        text-decoration: line-through;
+      }
+
+      .clip-chip.dup {
+        border-color: rgba(192, 132, 252, 0.55);
+        color: #d8b4fe;
+      }
+
+      .chips-empty {
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+
+      /* Pop-up Modals (Settings & Export) */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(4, 4, 6, 0.84);
+        backdrop-filter: blur(8px);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        z-index: 50;
+      }
+
+      .modal-backdrop.open {
+        display: flex;
+      }
+
+      .modal-card {
+        width: 100%;
+        max-width: 380px;
+        background: linear-gradient(180deg, #151820 0%, #0e1015 100%);
+        border: 1px solid rgba(229, 193, 123, 0.25);
+        border-radius: 14px;
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+      }
+
+      .modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .modal-title {
+        font-size: 15px;
+        font-weight: 700;
+      }
+
+      .modal-pill {
+        font-size: 10px;
+        font-weight: 600;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        border: 1px solid var(--accent-border);
+        color: var(--accent-strong);
+      }
+
+      .modal-meta {
+        font-size: 11.5px;
+        color: var(--text-secondary);
+        font-family: var(--mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .modal-accent-meta {
+        color: var(--accent-strong);
+      }
+
+      .setting-group {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid var(--border-hair);
+      }
+
+      .setting-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .setting-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      .setting-sub {
+        font-size: 10.5px;
+        color: var(--text-secondary);
+      }
+
+      .setting-val {
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--accent-strong);
+      }
+
+      .setting-group input[type="range"] {
+        width: 100%;
+        height: 18px;
+      }
+
+      .smooth-segmented {
+        display: inline-flex;
+        padding: 2px;
+        border-radius: 8px;
+        background: var(--bg-canvas);
+        border: 1px solid var(--border-hair);
+        gap: 2px;
+      }
+
+      .seg-btn {
+        border: none;
+        background: transparent;
+        color: var(--text-secondary);
+        font-family: var(--sans);
+        font-size: 10.5px;
+        font-weight: 600;
+        padding: 4px 9px;
+        border-radius: 6px;
+      }
+
+      .seg-btn.active {
+        background: var(--accent-soft);
+        color: var(--accent-strong);
+        border: 1px solid var(--accent-border);
+      }
+
+      .progress-track {
+        width: 100%;
+        height: 8px;
+        border-radius: 999px;
+        background: var(--bg-canvas);
+        border: 1px solid var(--border-hair);
+        overflow: hidden;
+      }
+
+      .progress-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #d4a853 0%, #f3d9a4 100%);
+        transition: width 0.14s linear;
+      }
+
+      .modal-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 2px;
+      }
+
+      .toast {
+        position: fixed;
+        top: 54px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(18, 20, 26, 0.94);
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--accent-border);
+        color: var(--accent-strong);
+        padding: 6px 14px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        z-index: 60;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.18s ease;
+        white-space: nowrap;
+      }
+
+      .toast.show {
+        opacity: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="jumpcut-root">
+      <div class="app-shell">
+        <header class="top-bar">
+          <div class="brand">
+            <span class="brand-dot"></span>
+            <span class="brand-title">CUT</span>
+            <span class="brand-badge">PRO</span>
+          </div>
+          <div class="top-actions">
+            <button class="btn btn-ghost" id="installAppBtn" style="display: none;" title="Install Cut Pro App" type="button">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+              <span>Install</span>
+            </button>
+            <label class="btn btn-ghost" for="videoInput" title="Load Video">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span>Load</span>
+            </label>
+            <input type="file" id="videoInput" accept="video/*" hidden />
+            <button class="btn btn-icon-only" id="undoBtn" disabled title="Undo" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+            </button>
+            <button class="btn btn-icon-only" id="redoBtn" disabled title="Redo" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/></svg>
+            </button>
+            <button class="btn btn-accent" id="openExportBtn" disabled type="button">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Export</span>
+            </button>
+          </div>
+        </header>
+
+        <section class="stage-wrap" id="stageWrap">
+          <video id="previewVideo" playsinline preload="metadata"></video>
+          <div class="empty-state" id="emptyState">
+            <div class="empty-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg>
+            </div>
+            <div class="empty-title">Cut Pro — Studio Precision</div>
+            <div class="empty-sub">
+              Auto-cuts short pauses &amp; duplicate retakes, skips cuts smoothly, and renders silently in the background.
+            </div>
+            <label class="btn btn-accent" style="height: 34px; padding: 0 16px;" for="videoInput">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span>Select Video File</span>
+            </label>
+          </div>
+        </section>
+
+        <div class="timecode-strip">
+          <span class="tc-main" id="timeHud">00:00.0 / 00:00.0</span>
+          <span class="tc-kept" id="keptHud">Kept 00:00.0</span>
+        </div>
+
+        <div class="transport-bar">
+          <div class="transport-group">
+            <button class="icon-btn" id="prevClipBtn" disabled title="Previous Kept Clip" type="button">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+            </button>
+            <button class="icon-btn icon-btn-wide" id="back1sBtn" disabled title="Back 0.5s" type="button">
+              -0.5s
+            </button>
+            <button class="icon-btn play-btn" id="playPauseBtn" disabled title="Play / Pause" type="button">
+              <svg class="icon-play" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+              <svg class="icon-pause" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+            </button>
+            <button class="icon-btn icon-btn-wide" id="fwd1sBtn" disabled title="Forward 0.5s" type="button">
+              +0.5s
+            </button>
+            <button class="icon-btn" id="nextClipBtn" disabled title="Next Kept Clip" type="button">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+            </button>
+          </div>
+          <div class="transport-group">
+            <button class="pill-toggle active-toggle" id="skipDeletedToggle" title="Skip Deleted Segments" type="button">
+              <span>Skip</span>
+            </button>
+            <button class="icon-btn" id="openSettingsBtn" title="Studio Settings" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <section class="timeline-section" id="timelineSection">
+          <div class="timeline-header">
+            <span id="clipStatusText">No clips loaded</span>
+            <div class="zoom-box">
+              <span>Zoom</span>
+              <input type="range" id="zoomSlider" min="20" max="180" value="48" step="2" />
+              <span id="zoomLabel">48px/s</span>
+            </div>
+          </div>
+          <div class="timeline-stage" id="timelineStage">
+            <div class="center-playhead-cap"></div>
+            <div class="center-playhead-line"></div>
+            <canvas id="timelineCanvas"></canvas>
+          </div>
+        </section>
+
+        <div class="quick-strip">
+          <button class="btn" id="splitBtn" disabled type="button">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg>
+            <span>Split</span>
+          </button>
+          <button class="btn btn-danger-soft" id="deleteClipBtn" disabled type="button">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+            <span>Delete</span>
+          </button>
+          <button class="btn btn-success-soft" id="restoreClipBtn" disabled type="button">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            <span>Restore</span>
+          </button>
+        </div>
+
+        <nav class="bottom-dock">
+          <div class="dock-tabs">
+            <button class="dock-tab active" data-tab="trim" type="button">Fine Trim</button>
+            <button class="dock-tab" data-tab="clips" type="button">Clips Strip</button>
+          </div>
+          <div class="dock-body">
+            <div class="tab-panel active" id="tab-trim">
+              <button class="btn" id="nudgeStartMinus" disabled type="button">-0.05s In</button>
+              <button class="btn" id="nudgeStartPlus" disabled type="button">+0.05s In</button>
+              <button class="btn" id="nudgeEndMinus" disabled type="button">-0.05s Out</button>
+              <button class="btn" id="nudgeEndPlus" disabled type="button">+0.05s Out</button>
+            </div>
+            <div class="tab-panel" id="tab-clips">
+              <div class="clip-chips-row" id="clipChipsRow">
+                <span class="chips-empty">Load video to inspect &amp; restore clips</span>
+              </div>
+            </div>
+          </div>
+        </nav>
+      </div>
+
+      <!-- Studio Settings Pop-Up Modal -->
+      <div class="modal-backdrop" id="settingsModal">
+        <div class="modal-card">
+          <div class="modal-header">
+            <div class="modal-title">Cut Pro Settings</div>
+            <span class="modal-pill">Best Defaults</span>
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-row">
+              <span class="setting-label">Silence Threshold</span>
+              <span class="setting-val" id="threshVal">-36 dB</span>
+            </div>
+            <input type="range" id="threshSlider" min="-55" max="-15" value="-36" step="1" />
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Min Short Pause</div>
+                <div class="setting-sub">Detects even quick breaths &amp; pauses</div>
+              </div>
+              <span class="setting-val" id="pauseVal">0.28s</span>
+            </div>
+            <input type="range" id="pauseSlider" min="0.15" max="1.2" value="0.28" step="0.02" />
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Speech Edge Padding</div>
+                <div class="setting-sub">Protects word start &amp; tail</div>
+              </div>
+              <span class="setting-val" id="padVal">0.06s</span>
+            </div>
+            <input type="range" id="padSlider" min="0" max="0.5" value="0.06" step="0.01" />
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Auto-Cut Duplicate Words / Retakes</div>
+                <div class="setting-sub">Matches repeated phrases by audio envelope</div>
+              </div>
+              <button class="pill-toggle active-toggle" id="dupToggleBtn" type="button">On</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-row">
+              <span class="setting-label">Smooth Cut Transitions</span>
+              <div class="smooth-segmented" id="settingsSmoothGroup">
+                <button class="seg-btn active" data-smooth="auto" type="button">Auto</button>
+                <button class="seg-btn" data-smooth="on" type="button">On</button>
+                <button class="seg-btn" data-smooth="off" type="button">Off</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-actions">
+            <button class="btn" id="closeSettingsBtn" type="button">Close</button>
+            <button class="btn btn-accent" id="detectSilenceBtn" disabled type="button">Apply &amp; Auto Cut</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Export Modal -->
+      <div class="modal-backdrop" id="exportModal">
+        <div class="modal-card">
+          <div class="modal-header">
+            <div class="modal-title">Export Master Cut</div>
+            <span class="modal-pill" id="exportSmoothBadge">Smooth: Auto</span>
+          </div>
+          <div class="modal-meta" id="exportStats">Kept clips: 0 · Output: 00:00.0</div>
+          <div class="modal-meta modal-accent-meta" id="exportMethodText">
+            Silent Background Render · Preview stays paused
+          </div>
+          <div class="setting-group">
+            <div class="setting-row">
+              <span class="setting-label">Smooth Cut Transitions</span>
+              <div class="smooth-segmented" id="exportSmoothGroup">
+                <button class="seg-btn active" data-smooth="auto" type="button">Auto</button>
+                <button class="seg-btn" data-smooth="on" type="button">On</button>
+                <button class="seg-btn" data-smooth="off" type="button">Off</button>
+              </div>
+            </div>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="exportProgressFill"></div>
+          </div>
+          <div class="modal-meta" id="exportStatusText">Ready to render silently</div>
+          <div class="modal-actions">
+            <button class="btn" id="closeExportBtn" type="button">Close</button>
+            <button class="btn btn-accent" id="startExportBtn" type="button">Start Export</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="toast" id="toast"></div>
+    </div>
+
+    <script>
+      // Generate Cut Pro PWA Manifest & App Icons dynamically so it installs as a standalone mobile app
+      (function setupPWA() {
+        try {
+          function makeIconDataUrl(size) {
+            const c = document.createElement("canvas");
+            c.width = size;
+            c.height = size;
+            const g = c.getContext("2d");
+            g.fillStyle = "#070709";
+            g.fillRect(0, 0, size, size);
+            const grad = g.createLinearGradient(0, 0, size, size);
+            grad.addColorStop(0, "#f3d9a4");
+            grad.addColorStop(1, "#d4a853");
+            g.strokeStyle = grad;
+            g.lineWidth = Math.max(4, size * 0.06);
+            g.lineCap = "round";
+            g.lineJoin = "round";
+            const s = size / 24;
+            g.beginPath();
+            g.arc(6.5 * s, 6.5 * s, 2.7 * s, 0, Math.PI * 2);
+            g.stroke();
+            g.beginPath();
+            g.arc(6.5 * s, 17.5 * s, 2.7 * s, 0, Math.PI * 2);
+            g.stroke();
+            g.beginPath();
+            g.moveTo(8.5 * s, 8.5 * s);
+            g.lineTo(19 * s, 19 * s);
+            g.moveTo(19 * s, 5 * s);
+            g.lineTo(8.5 * s, 15.5 * s);
+            g.stroke();
+            return c.toDataURL("image/png");
+          }
+
+          const icon192 = makeIconDataUrl(192);
+          const icon512 = makeIconDataUrl(512);
+
+          const appleLink = document.createElement("link");
+          appleLink.rel = "apple-touch-icon";
+          appleLink.href = icon192;
+          document.head.appendChild(appleLink);
+
+          const manifest = {
+            name: "Cut Pro",
+            short_name: "Cut Pro",
+            description: "Studio video editor for auto silence & duplicate retake cutting",
+            start_url: "./",
+            display: "standalone",
+            orientation: "portrait",
+            background_color: "#070709",
+            theme_color: "#070709",
+            icons: [
+              { src: icon192, sizes: "192x192", type: "image/png", purpose: "any maskable" },
+              { src: icon512, sizes: "512x512", type: "image/png", purpose: "any maskable" },
+            ],
+          };
+          const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+          const manifestLink = document.createElement("link");
+          manifestLink.rel = "manifest";
+          manifestLink.href = URL.createObjectURL(blob);
+          document.head.appendChild(manifestLink);
+        } catch (e) {
+          console.warn("PWA manifest setup skipped:", e);
+        }
+      })();
+    </script>
+
+    <script>
+      (function () {
+        const BIN_SEC = 0.025;
+        const $ = (id) => document.getElementById(id);
+
+        const video = $("previewVideo");
+        const videoInput = $("videoInput");
+        const emptyState = $("emptyState");
+        const timeHud = $("timeHud");
+        const keptHud = $("keptHud");
+        const clipStatusText = $("clipStatusText");
+        const toastEl = $("toast");
+
+        const installAppBtn = $("installAppBtn");
+        const undoBtn = $("undoBtn");
+        const redoBtn = $("redoBtn");
+        const openExportBtn = $("openExportBtn");
+
+        const prevClipBtn = $("prevClipBtn");
+        const back1sBtn = $("back1sBtn");
+        const playPauseBtn = $("playPauseBtn");
+        const fwd1sBtn = $("fwd1sBtn");
+        const nextClipBtn = $("nextClipBtn");
+        const skipDeletedToggle = $("skipDeletedToggle");
+        const openSettingsBtn = $("openSettingsBtn");
+
+        const splitBtn = $("splitBtn");
+        const deleteClipBtn = $("deleteClipBtn");
+        const restoreClipBtn = $("restoreClipBtn");
+
+        const zoomSlider = $("zoomSlider");
+        const zoomLabel = $("zoomLabel");
+        const timelineStage = $("timelineStage");
+        const timelineCanvas = $("timelineCanvas");
+        const ctx = timelineCanvas.getContext("2d");
+
+        const settingsModal = $("settingsModal");
+        const closeSettingsBtn = $("closeSettingsBtn");
+        const threshSlider = $("threshSlider");
+        const pauseSlider = $("pauseSlider");
+        const padSlider = $("padSlider");
+        const threshVal = $("threshVal");
+        const pauseVal = $("pauseVal");
+        const padVal = $("padVal");
+        const dupToggleBtn = $("dupToggleBtn");
+        const settingsSmoothGroup = $("settingsSmoothGroup");
+        const detectSilenceBtn = $("detectSilenceBtn");
+
+        const nudgeStartMinus = $("nudgeStartMinus");
+        const nudgeStartPlus = $("nudgeStartPlus");
+        const nudgeEndMinus = $("nudgeEndMinus");
+        const nudgeEndPlus = $("nudgeEndPlus");
+        const clipChipsRow = $("clipChipsRow");
+
+        const exportModal = $("exportModal");
+        const closeExportBtn = $("closeExportBtn");
+        const startExportBtn = $("startExportBtn");
+        const exportStats = $("exportStats");
+        const exportMethodText = $("exportMethodText");
+        const exportSmoothBadge = $("exportSmoothBadge");
+        const exportSmoothGroup = $("exportSmoothGroup");
+        const exportProgressFill = $("exportProgressFill");
+        const exportStatusText = $("exportStatusText");
+
+        let deferredInstallPrompt = null;
+        window.addEventListener("beforeinstallprompt", (e) => {
+          e.preventDefault();
+          deferredInstallPrompt = e;
+          installAppBtn.style.display = "inline-flex";
+        });
+        installAppBtn.addEventListener("click", async () => {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          installAppBtn.style.display = "none";
+        });
+
+        const state = {
+          file: null,
+          fileUrl: null,
+          duration: 0,
+          currentTime: 0,
+          pxPerSec: 48,
+          skipDeleted: true,
+          autoCutDuplicates: true,
+          smoothCut: "auto",
+          peaks: null,
+          binCount: 0,
+          segments: [],
+          selectedId: null,
+          history: [],
+          redoStack: [],
+          isExporting: false,
+          abortExport: false,
+        };
+
+        let toastTimer = 0;
+        function showToast(msg) {
+          toastEl.textContent = msg;
+          toastEl.classList.add("show");
+          window.clearTimeout(toastTimer);
+          toastTimer = window.setTimeout(() => toastEl.classList.remove("show"), 1800);
+        }
+
+        function fmtTime(sec) {
+          if (!isFinite(sec) || sec < 0) sec = 0;
+          const mins = Math.floor(sec / 60);
+          const rem = sec % 60;
+          return `${String(mins).padStart(2, "0")}:${rem.toFixed(1).padStart(4, "0")}`;
+        }
+
+        function syncSmoothCutUI() {
+          const label = state.smoothCut === "auto" ? "Smooth: Auto" : state.smoothCut === "on" ? "Smooth: On" : "Smooth: Off";
+          exportSmoothBadge.textContent = label;
+          [exportSmoothGroup, settingsSmoothGroup].forEach((grp) => {
+            grp.querySelectorAll(".seg-btn").forEach((btn) => {
+              btn.classList.toggle("active", btn.dataset.smooth === state.smoothCut);
+            });
+          });
+        }
+
+        function setSmoothCutMode(mode) {
+          state.smoothCut = mode;
+          syncSmoothCutUI();
+        }
+
+        function cloneSegments(segs) {
+          return segs.map((s) => ({ ...s }));
+        }
+
+        function pushHistory() {
+          state.history.push(cloneSegments(state.segments));
+          if (state.history.length > 40) state.history.shift();
+          state.redoStack = [];
+          updateButtons();
+        }
+
+        function undo() {
+          if (!state.history.length || state.isExporting) return;
+          state.redoStack.push(cloneSegments(state.segments));
+          const prev = state.history.pop();
+          if (!prev) return;
+          state.segments = prev;
+          ensureValidSelection();
+          renderAll();
+          showToast("Undone");
+        }
+
+        function redo() {
+          if (!state.redoStack.length || state.isExporting) return;
+          state.history.push(cloneSegments(state.segments));
+          const next = state.redoStack.pop();
+          if (!next) return;
+          state.segments = next;
+          ensureValidSelection();
+          renderAll();
+          showToast("Redone");
+        }
+
+        function getSegmentAt(t) {
+          for (const s of state.segments) {
+            if (t >= s.start && t < s.end) return s;
+          }
+          return state.segments[state.segments.length - 1] || null;
+        }
+
+        function getSelectedSegment() {
+          return state.segments.find((s) => s.id === state.selectedId) || getSegmentAt(state.currentTime);
+        }
+
+        function ensureValidSelection() {
+          if (!state.segments.length) {
+            state.selectedId = null;
+            return;
+          }
+          if (!state.segments.some((s) => s.id === state.selectedId)) {
+            const atPlayhead = getSegmentAt(state.currentTime);
+            state.selectedId = atPlayhead ? atPlayhead.id : state.segments[0].id;
+          }
+        }
+
+        function getKeptDuration() {
+          return state.segments.filter((s) => !s.deleted).reduce((acc, s) => acc + Math.max(0, s.end - s.start), 0);
+        }
+
+        function updateButtons() {
+          const hasVideo = !!state.file && state.duration > 0;
+          undoBtn.disabled = !hasVideo || state.history.length === 0 || state.isExporting;
+          redoBtn.disabled = !hasVideo || state.redoStack.length === 0 || state.isExporting;
+          openExportBtn.disabled = !hasVideo || state.isExporting;
+
+          prevClipBtn.disabled = !hasVideo || state.isExporting;
+          back1sBtn.disabled = !hasVideo || state.isExporting;
+          playPauseBtn.disabled = !hasVideo || state.isExporting;
+          fwd1sBtn.disabled = !hasVideo || state.isExporting;
+          nextClipBtn.disabled = !hasVideo || state.isExporting;
+          detectSilenceBtn.disabled = !hasVideo || !state.peaks || state.isExporting;
+
+          const sel = getSelectedSegment();
+          splitBtn.disabled = !hasVideo || !sel || state.isExporting;
+          deleteClipBtn.disabled = !hasVideo || !sel || sel.deleted || state.isExporting;
+          restoreClipBtn.disabled = !hasVideo || !sel || !sel.deleted || state.isExporting;
+
+          nudgeStartMinus.disabled = !hasVideo || !sel || state.isExporting;
+          nudgeStartPlus.disabled = !hasVideo || !sel || state.isExporting;
+          nudgeEndMinus.disabled = !hasVideo || !sel || state.isExporting;
+          nudgeEndPlus.disabled = !hasVideo || !sel || state.isExporting;
+
+          playPauseBtn.dataset.state = video.paused ? "paused" : "playing";
+        }
+
+        function updateHuds() {
+          timeHud.textContent = `${fmtTime(state.currentTime)} / ${fmtTime(state.duration)}`;
+          keptHud.textContent = `Kept ${fmtTime(getKeptDuration())}`;
+          const keptCount = state.segments.filter((s) => !s.deleted).length;
+          const dupCount = state.segments.filter((s) => s.deleted && s.kind === "duplicate").length;
+          const silCount = state.segments.filter((s) => s.deleted && s.kind !== "duplicate").length;
+          clipStatusText.textContent = state.duration
+            ? dupCount
+              ? `${keptCount} kept · ${silCount} cut · ${dupCount} dup`
+              : `${keptCount} kept · ${silCount} cut`
+            : "No clips loaded";
+        }
+
+        function renderClipChips() {
+          if (!state.segments.length) {
+            clipChipsRow.innerHTML = '<span class="chips-empty">Load video to inspect &amp; restore clips</span>';
+            return;
+          }
+          clipChipsRow.replaceChildren();
+          state.segments.forEach((seg, idx) => {
+            const chip = document.createElement("button");
+            chip.type = "button";
+            const isDup = seg.deleted && seg.kind === "duplicate";
+            chip.className =
+              "clip-chip" +
+              (seg.id === state.selectedId ? " selected" : "") +
+              (seg.deleted ? " deleted" : "") +
+              (isDup ? " dup" : "");
+            const dur = (seg.end - seg.start).toFixed(1);
+            const top = document.createElement("span");
+            top.textContent = `#${idx + 1} ${isDup ? "DUP" : seg.deleted ? "CUT" : "KEEP"}`;
+            const bot = document.createElement("span");
+            bot.textContent = `${dur}s`;
+            chip.append(top, bot);
+            chip.addEventListener("click", () => {
+              state.selectedId = seg.id;
+              seekTo(seg.start + 0.02);
+              renderAll();
+            });
+            clipChipsRow.appendChild(chip);
+          });
+        }
+
+        async function extractAudioPeaks(file, duration) {
+          const AudioCtxCtor = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtxCtor) {
+            showToast("AudioContext unavailable");
+            return null;
+          }
+          showToast("Scanning audio waveform...");
+          const totalBins = Math.max(1, Math.ceil(duration / BIN_SEC));
+          const peaks = new Float32Array(totalBins);
+
+          try {
+            const arrayBuf = await file.arrayBuffer();
+            const audioCtx = new AudioCtxCtor();
+            const decoded = await audioCtx.decodeAudioData(arrayBuf);
+            const sr = decoded.sampleRate;
+            const ch0 = decoded.getChannelData(0);
+            const ch1 = decoded.numberOfChannels > 1 ? decoded.getChannelData(1) : null;
+            const samplesPerBin = Math.max(1, Math.floor(sr * BIN_SEC));
+
+            for (let b = 0; b < totalBins; b++) {
+              const startIdx = b * samplesPerBin;
+              if (startIdx >= ch0.length) break;
+              const endIdx = Math.min(ch0.length, startIdx + samplesPerBin);
+              let maxAmp = 0;
+              const step = Math.max(1, Math.floor((endIdx - startIdx) / 64));
+              for (let i = startIdx; i < endIdx; i += step) {
+                let v = Math.abs(ch0[i] || 0);
+                if (ch1) {
+                  const v2 = Math.abs(ch1[i] || 0);
+                  if (v2 > v) v = v2;
+                }
+                if (v > maxAmp) maxAmp = v;
+              }
+              peaks[b] = maxAmp;
+            }
+
+            if (audioCtx.close) await audioCtx.close();
+            state.peaks = peaks;
+            state.binCount = totalBins;
+            return peaks;
+          } catch (err) {
+            console.warn("Audio decode fallback:", err);
+            showToast("Waveform decode failed; manual cuts active");
+            return null;
+          }
+        }
+
+        function getEnvelopeVector(startSec, endSec, vecLen) {
+          if (!state.peaks) return null;
+          const bStart = Math.max(0, Math.floor(startSec / BIN_SEC));
+          const bEnd = Math.min(state.binCount, Math.ceil(endSec / BIN_SEC));
+          const span = bEnd - bStart;
+          if (span < 4) return null;
+          const vec = new Float32Array(vecLen);
+          for (let k = 0; k < vecLen; k++) {
+            const i0 = bStart + Math.floor((k * span) / vecLen);
+            const i1 = bStart + Math.max(i0 - bStart + 1, Math.floor(((k + 1) * span) / vecLen));
+            let sum = 0;
+            let count = 0;
+            for (let i = i0; i < Math.min(bEnd, i1); i++) {
+              sum += state.peaks[i] || 0;
+              count++;
+            }
+            vec[k] = count ? sum / count : 0;
+          }
+          let norm = 0;
+          for (let k = 0; k < vecLen; k++) norm += vec[k] * vec[k];
+          norm = Math.sqrt(norm);
+          if (norm < 1e-6) return null;
+          for (let k = 0; k < vecLen; k++) vec[k] /= norm;
+          return vec;
+        }
+
+        function cosineSim(a, b) {
+          let dot = 0;
+          for (let i = 0; i < a.length; i++) dot += a[i] * b[i];
+          return dot;
+        }
+
+        function markDuplicateRetakes(segs) {
+          if (!state.autoCutDuplicates || !state.peaks) return 0;
+          const speechIndices = [];
+          for (let i = 0; i < segs.length; i++) {
+            if (!segs[i].deleted && segs[i].kind === "speech") speechIndices.push(i);
+          }
+          let dupCount = 0;
+          const VEC_LEN = 24;
+          for (let p = 0; p < speechIndices.length - 1; p++) {
+            const idxA = speechIndices[p];
+            const idxB = speechIndices[p + 1];
+            const segA = segs[idxA];
+            const segB = segs[idxB];
+            const durA = segA.end - segA.start;
+            const durB = segB.end - segB.start;
+            if (durA < 0.28 || durA > 5.5 || durB < 0.28 || durB > 5.5) continue;
+            if (segB.start - segA.end > 3.0) continue;
+            const ratio = Math.min(durA, durB) / Math.max(durA, durB);
+            if (ratio < 0.68) continue;
+
+            const vecA = getEnvelopeVector(segA.start, segA.end, VEC_LEN);
+            const vecB = getEnvelopeVector(segB.start, segB.end, VEC_LEN);
+            if (!vecA || !vecB) continue;
+
+            if (cosineSim(vecA, vecB) >= 0.88) {
+              segA.deleted = true;
+              segA.kind = "duplicate";
+              dupCount++;
+            }
+          }
+          return dupCount;
+        }
+
+        function runAutoSilenceCut(recordUndo) {
+          if (!state.peaks || !state.duration) return;
+          if (recordUndo) pushHistory();
+
+          const threshDb = parseFloat(threshSlider.value);
+          const minPause = parseFloat(pauseSlider.value);
+          const pad = parseFloat(padSlider.value);
+          const ampThreshold = Math.pow(10, threshDb / 20);
+
+          const silentBins = new Uint8Array(state.binCount);
+          for (let i = 0; i < state.binCount; i++) {
+            silentBins[i] = (state.peaks[i] || 0) < ampThreshold ? 1 : 0;
+          }
+
+          const rawSilences = [];
+          let startBin = -1;
+          for (let i = 0; i <= state.binCount; i++) {
+            const isSil = i < state.binCount && silentBins[i] === 1;
+            if (isSil && startBin === -1) {
+              startBin = i;
+            } else if (!isSil && startBin !== -1) {
+              const sTime = startBin * BIN_SEC;
+              const eTime = Math.min(state.duration, i * BIN_SEC);
+              if (eTime - sTime >= minPause) {
+                const paddedStart = sTime + pad;
+                const paddedEnd = eTime - pad;
+                if (paddedEnd - paddedStart >= 0.06) {
+                  rawSilences.push({ start: paddedStart, end: paddedEnd });
+                }
+              }
+              startBin = -1;
+            }
+          }
+
+          const segs = [];
+          let cursor = 0;
+          let idCounter = 1;
+
+          for (const sil of rawSilences) {
+            const sStart = Math.max(cursor, sil.start);
+            const sEnd = Math.min(state.duration, sil.end);
+            if (sStart > cursor + 0.02) {
+              segs.push({ id: idCounter++, start: cursor, end: sStart, deleted: false, kind: "speech" });
+            }
+            if (sEnd > sStart + 0.02) {
+              segs.push({ id: idCounter++, start: sStart, end: sEnd, deleted: true, kind: "silence" });
+              cursor = sEnd;
+            }
+          }
+
+          if (cursor < state.duration - 0.02) {
+            segs.push({ id: idCounter++, start: cursor, end: state.duration, deleted: false, kind: "speech" });
+          }
+
+          if (!segs.length) {
+            segs.push({ id: 1, start: 0, end: state.duration, deleted: false, kind: "speech" });
+          }
+
+          const dupCount = markDuplicateRetakes(segs);
+          const silCount = segs.filter((s) => s.deleted && s.kind === "silence").length;
+
+          state.segments = segs;
+          ensureValidSelection();
+          renderAll();
+          showToast(dupCount ? `Cut ${silCount} pauses & ${dupCount} duplicate retakes` : `Cut ${silCount} pauses`);
+        }
+
+        function splitAtPlayhead() {
+          if (!state.duration) return;
+          const t = state.currentTime;
+          const idx = state.segments.findIndex((s) => t > s.start + 0.04 && t < s.end - 0.04);
+          if (idx === -1) {
+            showToast("Move playhead inside a clip to split");
+            return;
+          }
+          pushHistory();
+          const target = state.segments[idx];
+          const nextId = state.segments.reduce((m, s) => Math.max(m, s.id), 0) + 1;
+          const left = { ...target, end: t };
+          const right = { ...target, id: nextId, start: t };
+          state.segments.splice(idx, 1, left, right);
+          state.selectedId = right.id;
+          renderAll();
+          showToast("Clip split at playhead");
+        }
+
+        function deleteSelectedClip() {
+          const sel = getSelectedSegment();
+          if (!sel || sel.deleted) return;
+          pushHistory();
+          sel.deleted = true;
+          state.selectedId = sel.id;
+          renderAll();
+          showToast("Clip marked cut");
+        }
+
+        function restoreSelectedClip() {
+          const sel = getSelectedSegment();
+          if (!sel || !sel.deleted) return;
+          pushHistory();
+          sel.deleted = false;
+          sel.kind = "speech";
+          state.selectedId = sel.id;
+          renderAll();
+          showToast("Clip restored");
+        }
+
+        function nudgeBoundary(edge, delta) {
+          const idx = state.segments.findIndex((s) => s.id === state.selectedId);
+          if (idx === -1) return;
+          const seg = state.segments[idx];
+          pushHistory();
+          if (edge === "start") {
+            const prev = idx > 0 ? state.segments[idx - 1] : null;
+            const minStart = prev ? prev.start + 0.05 : 0;
+            const maxStart = seg.end - 0.08;
+            seg.start = Math.max(minStart, Math.min(maxStart, seg.start + delta));
+            if (prev) prev.end = seg.start;
+          } else {
+            const next = idx < state.segments.length - 1 ? state.segments[idx + 1] : null;
+            const minEnd = seg.start + 0.08;
+            const maxEnd = next ? next.end - 0.05 : state.duration;
+            seg.end = Math.max(minEnd, Math.min(maxEnd, seg.end + delta));
+            if (next) next.start = seg.end;
+          }
+          renderAll();
+        }
+
+        function seekTo(timeSec) {
+          if (!state.duration) return;
+          const clamped = Math.max(0, Math.min(state.duration, timeSec));
+          state.currentTime = clamped;
+          if (Math.abs(video.currentTime - clamped) > 0.03) {
+            video.currentTime = clamped;
+          }
+          const seg = getSegmentAt(clamped);
+          if (seg) state.selectedId = seg.id;
+          updateHuds();
+          drawTimeline();
+          renderClipChips();
+        }
+
+        function jumpToKeptClip(direction) {
+          const kept = state.segments.filter((s) => !s.deleted);
+          if (!kept.length) return;
+          const t = state.currentTime;
+          const curIdx = kept.findIndex((s) => t >= s.start - 0.05 && t < s.end + 0.05);
+
+          if (direction < 0) {
+            if (curIdx > 0) {
+              seekTo(kept[curIdx - 1].start);
+            } else if (curIdx === -1) {
+              const prev = [...kept].reverse().find((s) => s.end <= t + 0.05);
+              if (prev) seekTo(prev.start);
+              else seekTo(kept[0].start);
+            } else {
+              seekTo(kept[0].start);
+            }
+          } else {
+            if (curIdx !== -1) {
+              if (curIdx < kept.length - 1) {
+                seekTo(kept[curIdx + 1].start);
+              } else {
+                showToast("Last kept clip");
+              }
+            } else {
+              const next = kept.find((s) => s.start > t);
+              if (next) seekTo(next.start);
+              else showToast("No next kept clip");
+            }
+          }
+        }
+
+        function resizeCanvas() {
+          const rect = timelineStage.getBoundingClientRect();
+          const dpr = window.devicePixelRatio || 1;
+          timelineCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
+          timelineCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          drawTimeline();
+        }
+
+        function drawRoundedRect(x, y, w, h, r) {
+          const rad = Math.min(r, w * 0.5, h * 0.5);
+          ctx.beginPath();
+          ctx.moveTo(x + rad, y);
+          ctx.lineTo(x + w - rad, y);
+          ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+          ctx.lineTo(x + w, y + h - rad);
+          ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+          ctx.lineTo(x + rad, y + h);
+          ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+          ctx.lineTo(x, y + rad);
+          ctx.quadraticCurveTo(x, y, x + rad, y);
+          ctx.closePath();
+        }
+
+        function drawTimeline() {
+          const rect = timelineStage.getBoundingClientRect();
+          const w = rect.width;
+          const h = rect.height;
+          if (!w || !h) return;
+
+          ctx.clearRect(0, 0, w, h);
+          ctx.fillStyle = "#08090c";
+          ctx.fillRect(0, 0, w, h);
+
+          const centerX = w * 0.5;
+          const pps = state.pxPerSec;
+          const startTime = state.currentTime - centerX / pps;
+          const endTime = startTime + w / pps;
+
+          const rulerH = 20;
+          const trackAreaH = h - rulerH;
+          const vTrackH = Math.min(48, Math.floor(trackAreaH * 0.44));
+          const aTrackY = rulerH + vTrackH + 8;
+          const aTrackH = Math.max(38, trackAreaH - vTrackH - 12);
+
+          ctx.fillStyle = "#0e1015";
+          ctx.fillRect(0, 0, w, rulerH);
+
+          const tickStep = pps >= 120 ? 0.5 : pps >= 55 ? 1 : pps >= 32 ? 2 : 5;
+          const firstTick = Math.floor(startTime / tickStep) * tickStep;
+          ctx.strokeStyle = "rgba(229, 193, 123, 0.22)";
+          ctx.fillStyle = "#7c828f";
+          ctx.font = "10px 'JetBrains Mono', ui-monospace, monospace";
+          ctx.textBaseline = "middle";
+          ctx.lineWidth = 1;
+
+          for (let t = firstTick; t <= endTime + tickStep; t += tickStep) {
+            if (t < 0 || (state.duration && t > state.duration + 0.01)) continue;
+            const x = centerX + (t - state.currentTime) * pps;
+            ctx.beginPath();
+            ctx.moveTo(x, rulerH - 6);
+            ctx.lineTo(x, rulerH);
+            ctx.stroke();
+            const whole = Math.abs(t % 1) < 0.001;
+            const label =
+              t >= 60
+                ? `${Math.floor(t / 60)}:${(t % 60).toFixed(whole ? 0 : 1).padStart(whole ? 2 : 4, "0")}`
+                : `${t.toFixed(whole ? 0 : 1)}s`;
+            ctx.fillText(label, x + 4, rulerH * 0.5);
+          }
+
+          if (!state.duration || !state.segments.length) {
+            ctx.fillStyle = "#5f6572";
+            ctx.font = "11.5px 'Inter', -apple-system, sans-serif";
+            ctx.fillText("Drag timeline under the champagne playhead", Math.max(12, centerX - 118), rulerH + trackAreaH * 0.5);
+            return;
+          }
+
+          state.segments.forEach((seg, idx) => {
+            if (seg.end < startTime || seg.start > endTime) return;
+            const x1 = centerX + (seg.start - state.currentTime) * pps;
+            const x2 = centerX + (seg.end - state.currentTime) * pps;
+            const segW = Math.max(3, x2 - x1);
+            const isSel = seg.id === state.selectedId;
+            const isDup = seg.deleted && seg.kind === "duplicate";
+
+            drawRoundedRect(x1 + 1, rulerH + 5, Math.max(2, segW - 2), vTrackH - 6, 5);
+            if (seg.deleted) {
+              ctx.fillStyle = isDup ? "rgba(192, 132, 252, 0.14)" : isSel ? "rgba(248, 113, 113, 0.22)" : "rgba(248, 113, 113, 0.09)";
+              ctx.fill();
+              ctx.strokeStyle = isSel ? "#e5c17b" : isDup ? "rgba(192, 132, 252, 0.5)" : "rgba(248, 113, 113, 0.42)";
+            } else {
+              ctx.fillStyle = isSel ? "rgba(229, 193, 123, 0.18)" : "rgba(255, 255, 255, 0.06)";
+              ctx.fill();
+              ctx.strokeStyle = isSel ? "#e5c17b" : "rgba(229, 193, 123, 0.35)";
+            }
+            ctx.lineWidth = isSel ? 1.5 : 1;
+            ctx.stroke();
+
+            if (segW > 38) {
+              ctx.fillStyle = isDup ? "#e9d5ff" : seg.deleted ? "#fca5a5" : isSel ? "#f7e3b5" : "#e4e6eb";
+              ctx.font = "600 9.5px 'JetBrains Mono', ui-monospace, monospace";
+              ctx.textBaseline = "middle";
+              const tag = isDup ? "DUP" : seg.deleted ? "CUT" : "#" + (idx + 1);
+              ctx.fillText(`${tag} ${(seg.end - seg.start).toFixed(1)}s`, x1 + 6, rulerH + 5 + (vTrackH - 6) * 0.5);
+            }
+
+            const midY = aTrackY + aTrackH * 0.5;
+            const maxBarH = aTrackH * 0.44;
+            if (state.peaks) {
+              const pxStep = 2;
+              const drawStartX = Math.max(0, x1);
+              const drawEndX = Math.min(w, x2);
+              ctx.fillStyle = isDup
+                ? "rgba(192, 132, 252, 0.42)"
+                : seg.deleted
+                  ? "rgba(248, 113, 113, 0.32)"
+                  : isSel
+                    ? "rgba(229, 193, 123, 0.88)"
+                    : "rgba(245, 245, 247, 0.7)";
+              for (let px = drawStartX; px < drawEndX; px += pxStep) {
+                const tAtPx = state.currentTime + (px - centerX) / pps;
+                const binIdx = Math.floor(tAtPx / BIN_SEC);
+                if (binIdx >= 0 && binIdx < state.binCount) {
+                  const amp = Math.min(1, (state.peaks[binIdx] || 0) * 1.45);
+                  const barH = Math.max(1.5, amp * maxBarH);
+                  ctx.fillRect(px, midY - barH, 1.4, barH * 2);
+                }
+              }
+            }
+          });
+        }
+
+        function renderAll() {
+          updateHuds();
+          updateButtons();
+          drawTimeline();
+          renderClipChips();
+        }
+
+        let dragging = false;
+        let dragStartX = 0;
+        let dragStartTime = 0;
+        let wasPlayingBeforeDrag = false;
+        let pendingDragTime = null;
+        let dragRAF = null;
+        let lastDragVideoSeek = 0;
+
+        timelineStage.addEventListener("pointerdown", (e) => {
+          if (!state.duration || state.isExporting) return;
+          e.preventDefault();
+          dragging = true;
+          try {
+            timelineStage.setPointerCapture(e.pointerId);
+          } catch {}
+          dragStartX = e.clientX;
+          dragStartTime = state.currentTime;
+          wasPlayingBeforeDrag = false;
+          if (!video.paused) {
+            userPaused = true;
+            skipToken += 1;
+            skipLock = false;
+            video.pause();
+            updateButtons();
+          }
+          pendingDragTime = state.currentTime;
+          lastDragVideoSeek = 0;
+        });
+
+        function applyDragFrame() {
+          dragRAF = null;
+          if (pendingDragTime === null) return;
+          const t = pendingDragTime;
+          pendingDragTime = null;
+
+          state.currentTime = t;
+          const seg = getSegmentAt(t);
+          if (seg) state.selectedId = seg.id;
+          updateHuds();
+          drawTimeline();
+
+          const now = performance.now();
+          if (now - lastDragVideoSeek > 120) {
+            lastDragVideoSeek = now;
+            if (Math.abs(video.currentTime - t) > 0.04) video.currentTime = t;
+          }
+        }
+
+        timelineStage.addEventListener("pointermove", (e) => {
+          if (!dragging) return;
+          const dx = e.clientX - dragStartX;
+          const dt = -dx / state.pxPerSec;
+          pendingDragTime = Math.max(0, Math.min(state.duration, dragStartTime + dt));
+          if (!dragRAF) dragRAF = requestAnimationFrame(applyDragFrame);
+        });
+
+        function finishDrag(e) {
+          if (!dragging) return;
+          dragging = false;
+          if (dragRAF) {
+            cancelAnimationFrame(dragRAF);
+            dragRAF = null;
+          }
+          if (pendingDragTime !== null) {
+            state.currentTime = pendingDragTime;
+            pendingDragTime = null;
+          }
+          if (Math.abs(video.currentTime - state.currentTime) > 0.03) {
+            video.currentTime = state.currentTime;
+          }
+          try {
+            timelineStage.releasePointerCapture(e.pointerId);
+          } catch {}
+          const seg = getSegmentAt(state.currentTime);
+          if (seg) state.selectedId = seg.id;
+          renderAll();
+        }
+
+        timelineStage.addEventListener("pointerup", finishDrag);
+        timelineStage.addEventListener("pointercancel", finishDrag);
+
+        let playbackRAF = null;
+        let skipLock = false;
+        let skipToken = 0;
+        let userPaused = true;
+
+        function seekVideoAsync(el, targetTime, timeoutMs) {
+          return new Promise((resolve) => {
+            const clamped = Math.max(0, Math.min(Math.max(0, el.duration || state.duration), targetTime));
+            if (Math.abs(el.currentTime - clamped) < 0.015 && el.readyState >= 2) {
+              resolve();
+              return;
+            }
+            let done = false;
+            const cleanup = () => {
+              if (done) return;
+              done = true;
+              el.removeEventListener("seeked", onSeeked);
+              window.clearTimeout(timer);
+              resolve();
+            };
+            const onSeeked = () => cleanup();
+            const timer = window.setTimeout(cleanup, timeoutMs || 2500);
+            el.addEventListener("seeked", onSeeked);
+            el.currentTime = clamped;
+          });
+        }
+
+        async function performSkipTo(initialTarget) {
+          if (state.isExporting || dragging || skipLock) return;
+          skipLock = true;
+          const myToken = ++skipToken;
+          const visitedIds = new Set();
+
+          try {
+            if (!video.paused) video.pause();
+            video.volume = 0;
+            let target = Math.max(0, Math.min(Math.max(0, state.duration - 0.01), initialTarget));
+
+            for (let hop = 0; hop < 6; hop++) {
+              if (state.isExporting || dragging || userPaused || myToken !== skipToken) return;
+              state.currentTime = target;
+              const targetSeg = getSegmentAt(target + 0.004);
+              if (targetSeg && !targetSeg.deleted) state.selectedId = targetSeg.id;
+              updateHuds();
+              drawTimeline();
+
+              await seekVideoAsync(video, target, 2500);
+              if (state.isExporting || dragging || userPaused || myToken !== skipToken) return;
+
+              const landed = getSegmentAt(video.currentTime + 0.005);
+              if (state.skipDeleted && landed && landed.deleted && !visitedIds.has(landed.id)) {
+                visitedIds.add(landed.id);
+                const nxt = state.segments.find((s) => !s.deleted && s.start >= landed.end - 0.015);
+                if (nxt) {
+                  target = nxt.start + 0.006;
+                  continue;
+                }
+                userPaused = true;
+                video.pause();
+                return;
+              }
+              break;
+            }
+
+            if (state.isExporting || dragging || userPaused || myToken !== skipToken) return;
+            state.currentTime = video.currentTime;
+            const finalSeg = getSegmentAt(state.currentTime + 0.004);
+            if (finalSeg) state.selectedId = finalSeg.id;
+            updateHuds();
+            drawTimeline();
+
+            await video.play().catch(() => {});
+            requestAnimationFrame(() => {
+              if (!state.isExporting) video.volume = 1;
+            });
+          } finally {
+            if (myToken === skipToken) {
+              skipLock = false;
+              video.volume = 1;
+              if (!userPaused && !video.paused && !playbackRAF && !state.isExporting) {
+                playbackRAF = requestAnimationFrame(playbackTick);
+              }
+            }
+          }
+        }
+
+        function findNextKeptAfter(timeSec) {
+          return state.segments.find((s) => !s.deleted && s.end > timeSec + 0.02 && s.start >= timeSec - 0.02) || null;
+        }
+
+        function playbackTick() {
+          if (state.isExporting || dragging) {
+            playbackRAF = null;
+            return;
+          }
+          if (skipLock) {
+            playbackRAF = requestAnimationFrame(playbackTick);
+            return;
+          }
+          if (video.paused || video.ended) {
+            playbackRAF = null;
+            return;
+          }
+
+          const t = video.currentTime;
+          if (state.skipDeleted) {
+            const seg = getSegmentAt(t);
+            if (seg && seg.deleted) {
+              const nextKeep = state.segments.find((s) => !s.deleted && s.start >= seg.end - 0.015);
+              if (nextKeep) {
+                performSkipTo(nextKeep.start + 0.006);
+                playbackRAF = requestAnimationFrame(playbackTick);
+                return;
+              }
+              userPaused = true;
+              video.pause();
+              playbackRAF = null;
+              return;
+            }
+
+            if (seg && !seg.deleted && seg.end - t <= 0.03) {
+              const nextSegIdx = state.segments.findIndex((s) => s.id === seg.id) + 1;
+              const nextSeg = state.segments[nextSegIdx];
+              if (nextSeg && nextSeg.deleted) {
+                const nextKeep = findNextKeptAfter(nextSeg.end);
+                if (nextKeep) {
+                  performSkipTo(nextKeep.start + 0.006);
+                  playbackRAF = requestAnimationFrame(playbackTick);
+                  return;
+                }
+                userPaused = true;
+                video.pause();
+                playbackRAF = null;
+                return;
+              }
+            }
+          }
+
+          state.currentTime = t;
+          const seg = getSegmentAt(state.currentTime);
+          if (seg) state.selectedId = seg.id;
+          updateHuds();
+          drawTimeline();
+          playbackRAF = requestAnimationFrame(playbackTick);
+        }
+
+        video.addEventListener("play", () => {
+          userPaused = false;
+          updateButtons();
+          if (!playbackRAF && !state.isExporting) playbackRAF = requestAnimationFrame(playbackTick);
+        });
+        video.addEventListener("pause", () => {
+          updateButtons();
+          if (skipLock && !userPaused) return;
+          if (playbackRAF) {
+            cancelAnimationFrame(playbackRAF);
+            playbackRAF = null;
+          }
+        });
+        video.addEventListener("ended", () => {
+          userPaused = true;
+          video.pause();
+          updateButtons();
+        });
+
+        videoInput.addEventListener("change", async () => {
+          const file = videoInput.files && videoInput.files[0];
+          if (!file) return;
+
+          if (state.fileUrl) URL.revokeObjectURL(state.fileUrl);
+          const url = URL.createObjectURL(file);
+          state.file = file;
+          state.fileUrl = url;
+          state.history = [];
+          state.redoStack = [];
+          state.peaks = null;
+          state.currentTime = 0;
+
+          emptyState.classList.add("hidden");
+          video.src = url;
+
+          video.onloadedmetadata = async () => {
+            state.duration = video.duration || 0;
+            state.segments = [{ id: 1, start: 0, end: state.duration, deleted: false, kind: "speech" }];
+            state.selectedId = 1;
+            state.currentTime = 0;
+            renderAll();
+
+            const peaks = await extractAudioPeaks(file, state.duration);
+            if (peaks) runAutoSilenceCut(false);
+            updateButtons();
+          };
+        });
+
+        playPauseBtn.addEventListener("click", () => {
+          if (!state.duration) return;
+          if (video.paused) {
+            userPaused = false;
+            const seg = getSegmentAt(state.currentTime);
+            if (state.skipDeleted && seg && seg.deleted) {
+              const nextKeep = state.segments.find((s) => !s.deleted && s.start >= seg.end - 0.015);
+              if (nextKeep) {
+                performSkipTo(nextKeep.start + 0.006);
+                return;
+              }
+            }
+            video.play().catch(() => {});
+          } else {
+            userPaused = true;
+            skipToken += 1;
+            skipLock = false;
+            video.pause();
+          }
+        });
+
+        back1sBtn.addEventListener("click", () => seekTo(state.currentTime - 0.5));
+        fwd1sBtn.addEventListener("click", () => seekTo(state.currentTime + 0.5));
+        prevClipBtn.addEventListener("click", () => jumpToKeptClip(-1));
+        nextClipBtn.addEventListener("click", () => jumpToKeptClip(1));
+
+        skipDeletedToggle.addEventListener("click", () => {
+          state.skipDeleted = !state.skipDeleted;
+          skipDeletedToggle.classList.toggle("active-toggle", state.skipDeleted);
+          showToast(state.skipDeleted ? "Skipping deleted cuts" : "Playing all segments");
+        });
+
+        openSettingsBtn.addEventListener("click", () => settingsModal.classList.add("open"));
+        closeSettingsBtn.addEventListener("click", () => settingsModal.classList.remove("open"));
+
+        dupToggleBtn.addEventListener("click", () => {
+          state.autoCutDuplicates = !state.autoCutDuplicates;
+          dupToggleBtn.classList.toggle("active-toggle", state.autoCutDuplicates);
+          dupToggleBtn.textContent = state.autoCutDuplicates ? "On" : "Off";
+        });
+
+        [exportSmoothGroup, settingsSmoothGroup].forEach((grp) => {
+          grp.querySelectorAll(".seg-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              if (state.isExporting) return;
+              const mode = btn.dataset.smooth;
+              if (mode === "auto" || mode === "on" || mode === "off") setSmoothCutMode(mode);
+            });
+          });
+        });
+
+        splitBtn.addEventListener("click", splitAtPlayhead);
+        deleteClipBtn.addEventListener("click", deleteSelectedClip);
+        restoreClipBtn.addEventListener("click", restoreSelectedClip);
+        undoBtn.addEventListener("click", undo);
+        redoBtn.addEventListener("click", redo);
+
+        zoomSlider.addEventListener("input", () => {
+          state.pxPerSec = parseFloat(zoomSlider.value);
+          zoomLabel.textContent = `${Math.round(state.pxPerSec)}px/s`;
+          drawTimeline();
+        });
+
+        threshSlider.addEventListener("input", () => {
+          threshVal.textContent = `${threshSlider.value} dB`;
+        });
+        pauseSlider.addEventListener("input", () => {
+          pauseVal.textContent = `${parseFloat(pauseSlider.value).toFixed(2)}s`;
+        });
+        padSlider.addEventListener("input", () => {
+          padVal.textContent = `${parseFloat(padSlider.value).toFixed(2)}s`;
+        });
+        detectSilenceBtn.addEventListener("click", () => {
+          runAutoSilenceCut(true);
+          settingsModal.classList.remove("open");
+        });
+
+        nudgeStartMinus.addEventListener("click", () => nudgeBoundary("start", -0.05));
+        nudgeStartPlus.addEventListener("click", () => nudgeBoundary("start", 0.05));
+        nudgeEndMinus.addEventListener("click", () => nudgeBoundary("end", -0.05));
+        nudgeEndPlus.addEventListener("click", () => nudgeBoundary("end", 0.05));
+
+        document.querySelectorAll(".dock-tab").forEach((tab) => {
+          tab.addEventListener("click", () => {
+            document.querySelectorAll(".dock-tab").forEach((t) => t.classList.remove("active"));
+            document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+            tab.classList.add("active");
+            const panel = document.getElementById("tab-" + tab.dataset.tab);
+            if (panel) panel.classList.add("active");
+          });
+        });
+
+        function refreshExportSummary() {
+          const keptSegs = state.segments.filter((s) => !s.deleted);
+          const totalKept = keptSegs.reduce((acc, s) => acc + Math.max(0, s.end - s.start), 0);
+          exportStats.textContent = `Kept clips: ${keptSegs.length} · Output: ${fmtTime(totalKept)}`;
+          exportMethodText.textContent = "Silent Background Render · Preview stays paused";
+          syncSmoothCutUI();
+        }
+
+        openExportBtn.addEventListener("click", () => {
+          if (!state.duration) return;
+          userPaused = true;
+          video.pause();
+          refreshExportSummary();
+          exportProgressFill.style.width = "0%";
+          exportStatusText.textContent = "Ready to render silently";
+          exportModal.classList.add("open");
+        });
+
+        async function patchWebmDuration(blob, durationMs) {
+          try {
+            const buf = await blob.arrayBuffer();
+            const bytes = new Uint8Array(buf);
+            const view = new DataView(buf);
+            const limit = Math.min(bytes.length - 12, 65536);
+
+            function readVint(pos) {
+              if (pos >= bytes.length) return null;
+              const first = bytes[pos];
+              let len = 1;
+              let mask = 0x80;
+              while (len <= 8 && (first & mask) === 0) {
+                len++;
+                mask >>= 1;
+              }
+              if (len > 8 || pos + len > bytes.length) return null;
+              let val = first & (mask - 1);
+              for (let i = 1; i < len; i++) {
+                val = val * 256 + bytes[pos + i];
+              }
+              const unknown = val === Math.pow(2, 7 * len) - 1;
+              return { val, len, unknown };
+            }
+
+            // Find Segment (18 53 80 67) and Info (15 49 A9 66)
+            let segSizePos = -1;
+            let infoIdPos = -1;
+            for (let i = 0; i < limit; i++) {
+              if (
+                segSizePos === -1 &&
+                bytes[i] === 0x18 &&
+                bytes[i + 1] === 0x53 &&
+                bytes[i + 2] === 0x80 &&
+                bytes[i + 3] === 0x67
+              ) {
+                segSizePos = i + 4;
+              }
+              if (
+                bytes[i] === 0x15 &&
+                bytes[i + 1] === 0x49 &&
+                bytes[i + 2] === 0xa9 &&
+                bytes[i + 3] === 0x66
+              ) {
+                infoIdPos = i;
+                break;
+              }
+            }
+            if (infoIdPos === -1) return blob;
+
+            const infoVint = readVint(infoIdPos + 4);
+            if (!infoVint || infoVint.unknown) return blob;
+            const infoBodyStart = infoIdPos + 4 + infoVint.len;
+            const infoBodyEnd = Math.min(bytes.length, infoBodyStart + infoVint.val);
+
+            // Check TimecodeScale (2A D7 B1)
+            let timecodeScaleNs = 1000000;
+            let durPos = -1;
+            let p = infoBodyStart;
+            while (p < infoBodyEnd - 2) {
+              // Read element ID (1-4 bytes)
+              const idFirst = bytes[p];
+              let idLen = 1;
+              let m = 0x80;
+              while (idLen <= 4 && (idFirst & m) === 0) {
+                idLen++;
+                m >>= 1;
+              }
+              if (p + idLen >= infoBodyEnd) break;
+              const sz = readVint(p + idLen);
+              if (!sz || sz.unknown) break;
+              const elStart = p + idLen + sz.len;
+              const elEnd = Math.min(infoBodyEnd, elStart + sz.val);
+
+              if (idLen === 3 && bytes[p] === 0x2a && bytes[p + 1] === 0xd7 && bytes[p + 2] === 0xb1) {
+                let ts = 0;
+                for (let k = elStart; k < elEnd; k++) ts = ts * 256 + bytes[k];
+                if (ts > 0) timecodeScaleNs = ts;
+              } else if (idLen === 2 && bytes[p] === 0x44 && bytes[p + 1] === 0x89) {
+                durPos = p;
+              }
+              p = elEnd;
+            }
+
+            const scaledDuration = (durationMs * 1000000) / timecodeScaleNs;
+
+            if (durPos !== -1) {
+              const sz = readVint(durPos + 2);
+              if (sz && sz.val === 8 && durPos + 2 + sz.len + 8 <= bytes.length) {
+                view.setFloat64(durPos + 2 + sz.len, scaledDuration, false);
+                return new Blob([bytes], { type: blob.type });
+              }
+              if (sz && sz.val === 4 && durPos + 2 + sz.len + 4 <= bytes.length) {
+                view.setFloat32(durPos + 2 + sz.len, scaledDuration, false);
+                return new Blob([bytes], { type: blob.type });
+              }
+            }
+
+            // Insert Duration (44 89 88 + float64) at end of Info if missing
+            const extra = new Uint8Array(11);
+            extra[0] = 0x44;
+            extra[1] = 0x89;
+            extra[2] = 0x88;
+            new DataView(extra.buffer).setFloat64(3, scaledDuration, false);
+
+            const out = new Uint8Array(bytes.length + 11);
+            out.set(bytes.subarray(0, infoBodyEnd), 0);
+            out.set(extra, infoBodyEnd);
+            out.set(bytes.subarray(infoBodyEnd), infoBodyEnd + 11);
+
+            // Update Info VINT size
+            const newInfoVal = infoVint.val + 11;
+            for (let i = infoVint.len - 1; i >= 0; i--) {
+              const shift = (infoVint.len - 1 - i) * 8;
+              out[infoIdPos + 4 + i] = Math.floor(newInfoVal / Math.pow(2, shift)) & 0xff;
+            }
+            out[infoIdPos + 4] |= 1 << (8 - infoVint.len);
+
+            // Update Segment VINT size if finite
+            if (segSizePos !== -1) {
+              const segVint = readVint(segSizePos);
+              if (segVint && !segVint.unknown) {
+                const newSegVal = segVint.val + 11;
+                for (let i = segVint.len - 1; i >= 0; i--) {
+                  const shift = (segVint.len - 1 - i) * 8;
+                  out[segSizePos + i] = Math.floor(newSegVal / Math.pow(2, shift)) & 0xff;
+                }
+                out[segSizePos] |= 1 << (8 - segVint.len);
+              }
+            }
+
+            return new Blob([out], { type: blob.type });
+          } catch (e) {
+            console.warn("WebM duration patch skipped:", e);
+            return blob;
+          }
+        }
+
+        async function patchMp4Duration(blob, durationMs) {
+          try {
+            const buf = await blob.arrayBuffer();
+            const bytes = new Uint8Array(buf);
+            const view = new DataView(buf);
+            const limit = Math.min(bytes.length, 262144);
+            let mvhdTimescale = 1000;
+            let patched = false;
+
+            function patchBoxList(start, end) {
+              let p = start;
+              while (p + 8 <= end) {
+                let size = view.getUint32(p, false);
+                const type = String.fromCharCode(bytes[p + 4], bytes[p + 5], bytes[p + 6], bytes[p + 7]);
+                let hdr = 8;
+                if (size === 1 && p + 16 <= end) {
+                  size = Number(view.getBigUint64(p + 8, false));
+                  hdr = 16;
+                } else if (size === 0) {
+                  size = end - p;
+                }
+                if (size < hdr || p + size > end) break;
+
+                if (type === "moov" || type === "trak" || type === "mdia" || type === "mvex") {
+                  patchBoxList(p + hdr, p + size);
+                } else if (type === "mvhd" && p + hdr + 20 <= p + size) {
+                  const ver = bytes[p + hdr];
+                  if (ver === 0) {
+                    mvhdTimescale = view.getUint32(p + hdr + 12, false) || 1000;
+                    view.setUint32(p + hdr + 16, Math.round((durationMs / 1000) * mvhdTimescale), false);
+                    patched = true;
+                  } else if (ver === 1 && p + hdr + 32 <= p + size) {
+                    mvhdTimescale = view.getUint32(p + hdr + 20, false) || 1000;
+                    view.setBigUint64(p + hdr + 24, BigInt(Math.round((durationMs / 1000) * mvhdTimescale)), false);
+                    patched = true;
+                  }
+                } else if (type === "tkhd" && p + hdr + 24 <= p + size) {
+                  const ver = bytes[p + hdr];
+                  if (ver === 0) {
+                    view.setUint32(p + hdr + 20, Math.round((durationMs / 1000) * mvhdTimescale), false);
+                  } else if (ver === 1 && p + hdr + 36 <= p + size) {
+                    view.setBigUint64(p + hdr + 28, BigInt(Math.round((durationMs / 1000) * mvhdTimescale)), false);
+                  }
+                } else if (type === "mdhd" && p + hdr + 20 <= p + size) {
+                  const ver = bytes[p + hdr];
+                  if (ver === 0) {
+                    const ts = view.getUint32(p + hdr + 12, false) || 1000;
+                    view.setUint32(p + hdr + 16, Math.round((durationMs / 1000) * ts), false);
+                  } else if (ver === 1 && p + hdr + 32 <= p + size) {
+                    const ts = view.getUint32(p + hdr + 20, false) || 1000;
+                    view.setBigUint64(p + hdr + 24, BigInt(Math.round((durationMs / 1000) * ts)), false);
+                  }
+                } else if (type === "mehd" && p + hdr + 8 <= p + size) {
+                  const ver = bytes[p + hdr];
+                  if (ver === 0) {
+                    view.setUint32(p + hdr + 4, Math.round((durationMs / 1000) * mvhdTimescale), false);
+                  } else if (ver === 1 && p + hdr + 12 <= p + size) {
+                    view.setBigUint64(p + hdr + 4, BigInt(Math.round((durationMs / 1000) * mvhdTimescale)), false);
+                  }
+                }
+                p += size;
+              }
+            }
+
+            patchBoxList(0, limit);
+            return patched ? new Blob([bytes], { type: blob.type }) : blob;
+          } catch (e) {
+            console.warn("MP4 duration patch skipped:", e);
+            return blob;
+          }
+        }
+
+        function pickSupportedMime() {
+          const candidates = [
+            "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+            "video/mp4",
+            "video/webm;codecs=vp9,opus",
+            "video/webm;codecs=vp8,opus",
+            "video/webm",
+          ];
+          if (typeof MediaRecorder === "undefined") return "";
+          for (const m of candidates) {
+            if (MediaRecorder.isTypeSupported(m)) return m;
+          }
+          return "";
+        }
+
+        function loadHiddenVideo(srcUrl) {
+          return new Promise((resolve, reject) => {
+            const el = document.createElement("video");
+            el.playsInline = true;
+            el.preload = "auto";
+            el.muted = false;
+            el.volume = 1;
+            el.src = srcUrl;
+            const onLoaded = () => {
+              el.removeEventListener("loadeddata", onLoaded);
+              el.removeEventListener("error", onErr);
+              resolve(el);
+            };
+            const onErr = () => {
+              el.removeEventListener("loadeddata", onLoaded);
+              el.removeEventListener("error", onErr);
+              reject(new Error("Failed to load render video"));
+            };
+            el.addEventListener("loadeddata", onLoaded);
+            el.addEventListener("error", onErr);
+          });
+        }
+
+        closeExportBtn.addEventListener("click", () => {
+          if (state.isExporting) state.abortExport = true;
+          exportModal.classList.remove("open");
+        });
+
+        startExportBtn.addEventListener("click", async () => {
+          if (state.isExporting || !state.fileUrl) return;
+          const keptSegs = state.segments.filter((s) => !s.deleted && s.end - s.start > 0.03);
+          if (!keptSegs.length) {
+            showToast("No kept clips to export");
+            return;
+          }
+
+          if (typeof MediaRecorder === "undefined") {
+            exportStatusText.textContent = "Browser recording API not supported here.";
+            return;
+          }
+          if (typeof MediaRecorder.prototype.pause !== "function" || typeof MediaRecorder.prototype.resume !== "function") {
+            exportStatusText.textContent = "This browser can't pause recording, so export would drift. Use Chrome or Edge.";
+            return;
+          }
+
+          userPaused = true;
+          video.pause();
+
+          state.isExporting = true;
+          state.abortExport = false;
+          startExportBtn.disabled = true;
+          updateButtons();
+
+          let renderVideo = null;
+          let renderAudioCtx = null;
+          let combinedStream = null;
+          let recorder = null;
+          let recorderStarted = false;
+
+          try {
+            exportStatusText.textContent = "Preparing silent render pipeline...";
+            renderVideo = await loadHiddenVideo(state.fileUrl);
+            if (state.abortExport) return;
+
+            const w = renderVideo.videoWidth || 1280;
+            const h = renderVideo.videoHeight || 720;
+
+            const renderCanvas = document.createElement("canvas");
+            renderCanvas.width = w;
+            renderCanvas.height = h;
+            const rCtx = renderCanvas.getContext("2d", { alpha: false });
+            if (!rCtx) throw new Error("2D canvas unavailable");
+
+            const prevCanvas = document.createElement("canvas");
+            prevCanvas.width = w;
+            prevCanvas.height = h;
+            const pCtx = prevCanvas.getContext("2d", { alpha: false });
+
+            if (typeof renderCanvas.captureStream !== "function") {
+              exportStatusText.textContent = "Canvas stream capture not supported in this browser.";
+              return;
+            }
+            const videoStream = renderCanvas.captureStream(30);
+
+            const AudioCtxCtor = window.AudioContext || window.webkitAudioContext;
+            let gainNode = null;
+            const tracks = [...videoStream.getVideoTracks()];
+
+            if (AudioCtxCtor) {
+              renderAudioCtx = new AudioCtxCtor();
+              if (renderAudioCtx.state === "suspended") await renderAudioCtx.resume();
+              const source = renderAudioCtx.createMediaElementSource(renderVideo);
+              gainNode = renderAudioCtx.createGain();
+              const audioDest = renderAudioCtx.createMediaStreamDestination();
+              source.connect(gainNode);
+              gainNode.connect(audioDest);
+              audioDest.stream.getAudioTracks().forEach((t) => tracks.push(t));
+            }
+
+            combinedStream = new MediaStream(tracks);
+            const mimeType = pickSupportedMime();
+            recorder = mimeType
+              ? new MediaRecorder(combinedStream, { mimeType, videoBitsPerSecond: 6000000 })
+              : new MediaRecorder(combinedStream, { videoBitsPerSecond: 6000000 });
+
+            const chunks = [];
+            recorder.ondataavailable = (ev) => {
+              if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+            };
+            const stoppedPromise = new Promise((resolve) => {
+              recorder.onstop = () => resolve();
+            });
+
+            const totalKept = keptSegs.reduce((a, s) => a + (s.end - s.start), 0);
+            let processedKept = 0;
+
+            const smoothMode = state.smoothCut;
+            const audioFadeSec = smoothMode === "on" ? 0.05 : smoothMode === "auto" ? 0.035 : 0;
+            const videoBlendMs = smoothMode === "on" ? 85 : smoothMode === "auto" ? 55 : 0;
+            let hasPrevFrame = false;
+
+            for (let i = 0; i < keptSegs.length; i++) {
+              if (state.abortExport) break;
+              const seg = keptSegs[i];
+              const prevSeg = i > 0 ? keptSegs[i - 1] : null;
+              const hadCutBefore = prevSeg ? seg.start - prevSeg.end > 0.02 : false;
+              const applySmoothIn =
+                smoothMode === "on" ? i > 0 : smoothMode === "auto" ? i > 0 && hadCutBefore : false;
+              const nextSeg = i < keptSegs.length - 1 ? keptSegs[i + 1] : null;
+              const hadCutAfter = nextSeg ? nextSeg.start - seg.end > 0.02 : false;
+              const applySmoothOut =
+                smoothMode === "on"
+                  ? i < keptSegs.length - 1
+                  : smoothMode === "auto"
+                    ? i < keptSegs.length - 1 && hadCutAfter
+                    : false;
+
+              exportStatusText.textContent = `Rendering clip ${i + 1} of ${keptSegs.length} (silent)...`;
+
+              await seekVideoAsync(renderVideo, seg.start, 3000);
+              if (state.abortExport) break;
+
+              rCtx.globalAlpha = 1;
+              if (applySmoothIn && hasPrevFrame && videoBlendMs > 0) {
+                rCtx.drawImage(prevCanvas, 0, 0, w, h);
+              } else {
+                rCtx.drawImage(renderVideo, 0, 0, w, h);
+              }
+
+              if (gainNode && renderAudioCtx) {
+                const nowCtx = renderAudioCtx.currentTime;
+                gainNode.gain.cancelScheduledValues(nowCtx);
+                if (applySmoothIn && audioFadeSec > 0 && seg.end - seg.start > audioFadeSec * 2.2) {
+                  gainNode.gain.setValueAtTime(0.0001, nowCtx);
+                  gainNode.gain.linearRampToValueAtTime(1.0, nowCtx + audioFadeSec);
+                } else {
+                  gainNode.gain.setValueAtTime(1.0, nowCtx);
+                }
+              }
+
+              await renderVideo.play();
+              if (!recorderStarted) {
+                recorder.start(250);
+                recorderStarted = true;
+              } else if (recorder.state === "paused") {
+                recorder.resume();
+              }
+
+              const segStartPerf = performance.now();
+              let fadeOutScheduled = false;
+
+              await new Promise((resolve) => {
+                let rafId = 0;
+                const step = () => {
+                  if (state.abortExport || !renderVideo) {
+                    cancelAnimationFrame(rafId);
+                    resolve();
+                    return;
+                  }
+                  const cur = renderVideo.currentTime;
+                  const elapsedMs = performance.now() - segStartPerf;
+
+                  if (applySmoothIn && hasPrevFrame && videoBlendMs > 0 && elapsedMs < videoBlendMs) {
+                    const alpha = Math.min(1, elapsedMs / videoBlendMs);
+                    rCtx.globalAlpha = 1;
+                    rCtx.drawImage(prevCanvas, 0, 0, w, h);
+                    rCtx.globalAlpha = alpha;
+                    rCtx.drawImage(renderVideo, 0, 0, w, h);
+                    rCtx.globalAlpha = 1;
+                  } else {
+                    rCtx.globalAlpha = 1;
+                    rCtx.drawImage(renderVideo, 0, 0, w, h);
+                  }
+
+                  if (
+                    !fadeOutScheduled &&
+                    applySmoothOut &&
+                    audioFadeSec > 0 &&
+                    gainNode &&
+                    renderAudioCtx &&
+                    seg.end - cur <= audioFadeSec + 0.015
+                  ) {
+                    fadeOutScheduled = true;
+                    const nowCtx = renderAudioCtx.currentTime;
+                    gainNode.gain.cancelScheduledValues(nowCtx);
+                    gainNode.gain.setValueAtTime(gainNode.gain.value, nowCtx);
+                    gainNode.gain.linearRampToValueAtTime(0.0001, nowCtx + audioFadeSec);
+                  }
+
+                  if (renderVideo.ended || cur >= seg.end - 0.015) {
+                    cancelAnimationFrame(rafId);
+                    resolve();
+                    return;
+                  }
+                  rafId = requestAnimationFrame(step);
+                };
+                rafId = requestAnimationFrame(step);
+              });
+
+              if (pCtx && (smoothMode === "on" || smoothMode === "auto")) {
+                pCtx.drawImage(renderVideo, 0, 0, w, h);
+                hasPrevFrame = true;
+              }
+
+              renderVideo.pause();
+              if (recorder.state === "recording") recorder.pause();
+
+              processedKept += Math.max(0, seg.end - seg.start);
+              const pct = Math.min(99, Math.round((processedKept / Math.max(0.1, totalKept)) * 100));
+              exportProgressFill.style.width = `${pct}%`;
+            }
+
+            if (recorderStarted && recorder.state !== "inactive") {
+              recorder.stop();
+              await stoppedPromise;
+            }
+
+            if (state.abortExport) {
+              exportStatusText.textContent = "Export cancelled.";
+            } else {
+              exportProgressFill.style.width = "100%";
+              const actualType = recorder.mimeType || mimeType || "video/webm";
+              const ext = actualType.includes("mp4") ? "mp4" : "webm";
+              let blob = new Blob(chunks, { type: actualType });
+              const exportedMs = Math.max(100, Math.round(processedKept * 1000));
+              exportStatusText.textContent = "Finalizing duration metadata...";
+              blob = ext === "mp4" ? await patchMp4Duration(blob, exportedMs) : await patchWebmDuration(blob, exportedMs);
+              const dlUrl = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = dlUrl;
+              a.download = `cutpro_edit.${ext}`;
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              window.setTimeout(() => URL.revokeObjectURL(dlUrl), 15000);
+              exportStatusText.textContent = `Saved cutpro_edit.${ext} (${(blob.size / (1024 * 1024)).toFixed(1)} MB)`;
+            }
+          } catch (err) {
+            console.error(err);
+            exportStatusText.textContent = "Export error: try shorter clips or reload video.";
+            if (recorder && recorder.state !== "inactive") {
+              try {
+                recorder.stop();
+              } catch {}
+            }
+          } finally {
+            if (combinedStream) combinedStream.getTracks().forEach((t) => t.stop());
+            if (renderVideo) {
+              renderVideo.pause();
+              renderVideo.removeAttribute("src");
+              renderVideo.load();
+            }
+            if (renderAudioCtx && renderAudioCtx.state !== "closed") {
+              await renderAudioCtx.close().catch(() => {});
+            }
+            state.isExporting = false;
+            startExportBtn.disabled = false;
+            updateButtons();
+          }
+        });
+
+        const ro = new ResizeObserver(() => resizeCanvas());
+        ro.observe(timelineStage);
+        window.addEventListener("resize", resizeCanvas);
+        requestAnimationFrame(resizeCanvas);
+        syncSmoothCutUI();
+        renderAll();
+      })();
+    </script>
+  </body>
+</html>
