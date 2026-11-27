@@ -794,6 +794,121 @@
       .toast.show {
         opacity: 1;
       }
+
+      /* Drag & Drop Overlay */
+      .stage-wrap.drag-over::after {
+        content: "Drop video file to load";
+        position: absolute;
+        inset: 10px;
+        border: 2px dashed var(--accent);
+        border-radius: 12px;
+        background: rgba(7, 7, 9, 0.82);
+        color: var(--accent-strong);
+        font-size: 14px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 30;
+        pointer-events: none;
+      }
+
+      /* Safe area support for notched mobile devices */
+      .top-bar {
+        padding-top: env(safe-area-inset-top, 0px);
+        height: calc(46px + env(safe-area-inset-top, 0px));
+        min-height: calc(46px + env(safe-area-inset-top, 0px));
+      }
+
+      .bottom-dock {
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        height: calc(82px + env(safe-area-inset-bottom, 0px));
+        min-height: calc(82px + env(safe-area-inset-bottom, 0px));
+      }
+
+      .shortcut-hint {
+        display: none;
+        font-size: 10.5px;
+        color: var(--text-muted);
+      }
+
+      /* Desktop & Wide Screen Studio Layout */
+      @media (min-width: 900px) {
+        .jumpcut-root {
+          font-size: 13.5px;
+        }
+        .top-bar {
+          height: 52px;
+          min-height: 52px;
+          padding: 0 20px;
+        }
+        .timecode-strip {
+          height: 40px;
+          min-height: 40px;
+          padding: 0 20px;
+          font-size: 11.5px;
+        }
+        .transport-bar {
+          height: 48px;
+          min-height: 48px;
+        }
+        .icon-btn {
+          width: 32px;
+          height: 32px;
+        }
+        .icon-btn-wide {
+          width: auto;
+          padding: 0 10px;
+          font-size: 11px;
+        }
+        .icon-btn.play-btn {
+          width: 44px;
+        }
+        .timeline-section {
+          height: 204px;
+          min-height: 184px;
+        }
+        .timeline-header {
+          height: 30px;
+          min-height: 30px;
+          padding: 0 20px;
+          font-size: 11.5px;
+        }
+        .zoom-box input[type="range"] {
+          width: 120px;
+        }
+        .quick-strip {
+          height: 44px;
+          min-height: 44px;
+          padding: 0 20px;
+          justify-content: center;
+          gap: 10px;
+        }
+        .quick-strip .btn {
+          flex: 0 1 160px;
+          height: 30px;
+          font-size: 12px;
+        }
+        .bottom-dock {
+          height: 92px;
+          min-height: 92px;
+        }
+        .dock-body {
+          padding: 8px 20px;
+        }
+        #tab-trim {
+          max-width: 640px;
+          margin: 0 auto;
+          gap: 10px;
+        }
+        .modal-card {
+          max-width: 440px;
+          padding: 22px;
+        }
+        .shortcut-hint {
+          display: inline-block;
+        }
+      }
     </style>
   </head>
   <body>
@@ -825,7 +940,7 @@
         </header>
 
         <section class="stage-wrap" id="stageWrap">
-          <video id="previewVideo" playsinline preload="metadata"></video>
+          <video id="previewVideo" playsinline preload="auto"></video>
           <div class="empty-state" id="emptyState">
             <div class="empty-icon">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg>
@@ -880,6 +995,7 @@
         <section class="timeline-section" id="timelineSection">
           <div class="timeline-header">
             <span id="clipStatusText">No clips loaded</span>
+            <span class="shortcut-hint">Space: Play · S: Split · Del: Cut · Wheel: Scrub/Zoom</span>
             <div class="zoom-box">
               <span>Zoom</span>
               <input type="range" id="zoomSlider" min="20" max="180" value="48" step="2" />
@@ -1025,6 +1141,14 @@
                 <button class="seg-btn" data-smooth="off" type="button">Off</button>
               </div>
             </div>
+            <div class="setting-row" style="margin-top: 6px;">
+              <span class="setting-label">Export Format</span>
+              <div class="smooth-segmented" id="exportFormatGroup">
+                <button class="seg-btn active" data-format="auto" type="button">Auto</button>
+                <button class="seg-btn" data-format="mp4" type="button">MP4</button>
+                <button class="seg-btn" data-format="webm" type="button">WebM</button>
+              </div>
+            </div>
           </div>
           <div class="progress-track">
             <div class="progress-fill" id="exportProgressFill"></div>
@@ -1107,6 +1231,7 @@
         const exportMethodText = $("exportMethodText");
         const exportSmoothBadge = $("exportSmoothBadge");
         const exportSmoothGroup = $("exportSmoothGroup");
+        const exportFormatGroup = $("exportFormatGroup");
         const exportProgressFill = $("exportProgressFill");
         const exportStatusText = $("exportStatusText");
 
@@ -1136,6 +1261,7 @@
           skipDeleted: true,
           autoCutDuplicates: true,
           smoothCut: "auto",
+          exportFormat: "auto",
           peaks: null,
           binCount: 0,
           segments: [],
@@ -1261,17 +1387,32 @@
           playPauseBtn.dataset.state = video.paused ? "paused" : "playing";
         }
 
+        let lastTimeHudStr = "";
+        let lastKeptHudStr = "";
+        let lastClipStatusStr = "";
         function updateHuds() {
-          timeHud.textContent = `${fmtTime(state.currentTime)} / ${fmtTime(state.duration)}`;
-          keptHud.textContent = `Kept ${fmtTime(getKeptDuration())}`;
+          const tStr = `${fmtTime(state.currentTime)} / ${fmtTime(state.duration)}`;
+          if (tStr !== lastTimeHudStr) {
+            lastTimeHudStr = tStr;
+            timeHud.textContent = tStr;
+          }
+          const kStr = `Kept ${fmtTime(getKeptDuration())}`;
+          if (kStr !== lastKeptHudStr) {
+            lastKeptHudStr = kStr;
+            keptHud.textContent = kStr;
+          }
           const keptCount = state.segments.filter((s) => !s.deleted).length;
           const dupCount = state.segments.filter((s) => s.deleted && s.kind === "duplicate").length;
           const silCount = state.segments.filter((s) => s.deleted && s.kind !== "duplicate").length;
-          clipStatusText.textContent = state.duration
+          const cStr = state.duration
             ? dupCount
               ? `${keptCount} kept · ${silCount} cut · ${dupCount} dup`
               : `${keptCount} kept · ${silCount} cut`
             : "No clips loaded";
+          if (cStr !== lastClipStatusStr) {
+            lastClipStatusStr = cStr;
+            clipStatusText.textContent = cStr;
+          }
         }
 
         function renderClipChips() {
@@ -1771,7 +1912,7 @@
           drawTimeline();
 
           const now = performance.now();
-          if (now - lastDragVideoSeek > 120) {
+          if (!video.seeking && now - lastDragVideoSeek > 85) {
             lastDragVideoSeek = now;
             if (Math.abs(video.currentTime - t) > 0.04) video.currentTime = t;
           }
@@ -1807,8 +1948,101 @@
           renderAll();
         }
 
-        timelineStage.addEventListener("pointerup", finishDrag);
+        function handlePointerUp(e) {
+          const movedPx = Math.abs(e.clientX - dragStartX);
+          const wasDragging = dragging;
+          finishDrag(e);
+          if (wasDragging && movedPx < 4 && state.duration && !state.isExporting) {
+            const rect = timelineStage.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            const centerX = rect.width * 0.5;
+            const targetTime = state.currentTime + (clickX - centerX) / state.pxPerSec;
+            seekTo(targetTime);
+          }
+        }
+
+        timelineStage.addEventListener("pointerup", handlePointerUp);
         timelineStage.addEventListener("pointercancel", finishDrag);
+
+        timelineStage.addEventListener(
+          "wheel",
+          (e) => {
+            if (!state.duration || state.isExporting) return;
+            e.preventDefault();
+            if (e.ctrlKey || e.metaKey) {
+              const nextZoom = Math.max(20, Math.min(180, state.pxPerSec - e.deltaY * 0.25));
+              state.pxPerSec = nextZoom;
+              zoomSlider.value = String(Math.round(nextZoom));
+              zoomLabel.textContent = `${Math.round(nextZoom)}px/s`;
+              drawTimeline();
+            } else {
+              const deltaPx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+              seekTo(state.currentTime + deltaPx / state.pxPerSec);
+            }
+          },
+          { passive: false }
+        );
+
+        window.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") {
+            settingsModal.classList.remove("open");
+            if (!state.isExporting) exportModal.classList.remove("open");
+            return;
+          }
+          if (settingsModal.classList.contains("open") || exportModal.classList.contains("open")) return;
+          const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : "";
+          if (tag === "input" || tag === "textarea" || tag === "select") return;
+          if (!state.duration || state.isExporting) return;
+
+          const mod = e.ctrlKey || e.metaKey;
+          if (mod && e.key.toLowerCase() === "z") {
+            e.preventDefault();
+            if (e.shiftKey) redo();
+            else undo();
+            return;
+          }
+          if (mod && e.key.toLowerCase() === "y") {
+            e.preventDefault();
+            redo();
+            return;
+          }
+
+          if (e.code === "Space" || e.key.toLowerCase() === "k") {
+            e.preventDefault();
+            playPauseBtn.click();
+          } else if (e.key === "ArrowLeft" || e.key.toLowerCase() === "j") {
+            e.preventDefault();
+            if (e.shiftKey) jumpToKeptClip(-1);
+            else seekTo(state.currentTime - 0.5);
+          } else if (e.key === "ArrowRight" || e.key.toLowerCase() === "l") {
+            e.preventDefault();
+            if (e.shiftKey) jumpToKeptClip(1);
+            else seekTo(state.currentTime + 0.5);
+          } else if (e.key.toLowerCase() === "s" && !mod) {
+            e.preventDefault();
+            splitAtPlayhead();
+          } else if (e.key === "Delete" || e.key === "Backspace") {
+            e.preventDefault();
+            deleteSelectedClip();
+          } else if (e.key.toLowerCase() === "r" && !mod) {
+            e.preventDefault();
+            restoreSelectedClip();
+          } else if (e.key === "=" || e.key === "+") {
+            e.preventDefault();
+            const z = Math.min(180, state.pxPerSec + 10);
+            state.pxPerSec = z;
+            zoomSlider.value = String(Math.round(z));
+            zoomLabel.textContent = `${Math.round(z)}px/s`;
+            drawTimeline();
+          } else if (e.key === "-") {
+            e.preventDefault();
+            const z = Math.max(20, state.pxPerSec - 10);
+            state.pxPerSec = z;
+            zoomSlider.value = String(Math.round(z));
+            zoomLabel.textContent = `${Math.round(z)}px/s`;
+            drawTimeline();
+          }
+        });
 
         let playbackRAF = null;
         let skipLock = false;
@@ -1948,11 +2182,15 @@
             }
           }
 
+          const movedPx = Math.abs(t - state.currentTime) * state.pxPerSec;
           state.currentTime = t;
           const seg = getSegmentAt(state.currentTime);
+          const prevSel = state.selectedId;
           if (seg) state.selectedId = seg.id;
           updateHuds();
-          drawTimeline();
+          if (movedPx >= 0.35 || state.selectedId !== prevSel) {
+            drawTimeline();
+          }
           playbackRAF = requestAnimationFrame(playbackTick);
         }
 
@@ -1975,10 +2213,17 @@
           updateButtons();
         });
 
-        videoInput.addEventListener("change", async () => {
-          const file = videoInput.files && videoInput.files[0];
-          if (!file) return;
+        const stageWrap = $("stageWrap");
 
+        function loadVideoFile(file) {
+          if (!file || !file.type.startsWith("video/")) {
+            showToast("Please select a valid video file");
+            return;
+          }
+          if (state.isExporting) {
+            showToast("Wait for export to finish");
+            return;
+          }
           if (state.fileUrl) URL.revokeObjectURL(state.fileUrl);
           const url = URL.createObjectURL(file);
           state.file = file;
@@ -2002,6 +2247,30 @@
             if (peaks) runAutoSilenceCut(false);
             updateButtons();
           };
+        }
+
+        videoInput.addEventListener("change", () => {
+          const file = videoInput.files && videoInput.files[0];
+          if (file) loadVideoFile(file);
+        });
+
+        ["dragenter", "dragover"].forEach((ev) => {
+          stageWrap.addEventListener(ev, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            stageWrap.classList.add("drag-over");
+          });
+        });
+        ["dragleave", "drop"].forEach((ev) => {
+          stageWrap.addEventListener(ev, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            stageWrap.classList.remove("drag-over");
+          });
+        });
+        stageWrap.addEventListener("drop", (e) => {
+          const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (file) loadVideoFile(file);
         });
 
         playPauseBtn.addEventListener("click", () => {
@@ -2052,6 +2321,19 @@
               const mode = btn.dataset.smooth;
               if (mode === "auto" || mode === "on" || mode === "off") setSmoothCutMode(mode);
             });
+          });
+        });
+
+        exportFormatGroup.querySelectorAll(".seg-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (state.isExporting) return;
+            const fmt = btn.dataset.format;
+            if (fmt === "auto" || fmt === "mp4" || fmt === "webm") {
+              state.exportFormat = fmt;
+              exportFormatGroup.querySelectorAll(".seg-btn").forEach((b) => {
+                b.classList.toggle("active", b.dataset.format === fmt);
+              });
+            }
           });
         });
 
@@ -2324,16 +2606,25 @@
           }
         }
 
-        function pickSupportedMime() {
-          const candidates = [
+        function pickSupportedMime(preferredFormat) {
+          if (typeof MediaRecorder === "undefined") return "";
+          const mp4List = [
             "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+            "video/mp4;codecs=avc1.4D401F,mp4a.40.2",
             "video/mp4",
-            "video/webm;codecs=vp9,opus",
+          ];
+          const webmList = [
             "video/webm;codecs=vp8,opus",
+            "video/webm;codecs=vp9,opus",
             "video/webm",
           ];
-          if (typeof MediaRecorder === "undefined") return "";
-          for (const m of candidates) {
+          const order =
+            preferredFormat === "webm"
+              ? [...webmList, ...mp4List]
+              : preferredFormat === "mp4"
+                ? [...mp4List, ...webmList]
+                : [...mp4List, ...webmList];
+          for (const m of order) {
             if (MediaRecorder.isTypeSupported(m)) return m;
           }
           return "";
@@ -2362,6 +2653,29 @@
           });
         }
 
+        function waitForNextDecodedFrame(vid, timeoutMs) {
+          return new Promise((resolve) => {
+            if (typeof vid.requestVideoFrameCallback === "function") {
+              let done = false;
+              const timer = window.setTimeout(() => {
+                if (!done) {
+                  done = true;
+                  resolve();
+                }
+              }, timeoutMs || 180);
+              vid.requestVideoFrameCallback(() => {
+                if (!done) {
+                  done = true;
+                  window.clearTimeout(timer);
+                  resolve();
+                }
+              });
+            } else {
+              window.setTimeout(resolve, 45);
+            }
+          });
+        }
+
         closeExportBtn.addEventListener("click", () => {
           if (state.isExporting) state.abortExport = true;
           exportModal.classList.remove("open");
@@ -2379,10 +2693,6 @@
             exportStatusText.textContent = "Browser recording API not supported here.";
             return;
           }
-          if (typeof MediaRecorder.prototype.pause !== "function" || typeof MediaRecorder.prototype.resume !== "function") {
-            exportStatusText.textContent = "This browser can't pause recording, so export would drift. Use Chrome or Edge.";
-            return;
-          }
 
           userPaused = true;
           video.pause();
@@ -2392,19 +2702,36 @@
           startExportBtn.disabled = true;
           updateButtons();
 
-          let renderVideo = null;
+          let videoA = null;
+          let videoB = null;
           let renderAudioCtx = null;
           let combinedStream = null;
           let recorder = null;
           let recorderStarted = false;
 
           try {
-            exportStatusText.textContent = "Preparing silent render pipeline...";
-            renderVideo = await loadHiddenVideo(state.fileUrl);
+            exportStatusText.textContent = "Preparing continuous render pipeline...";
+            videoA = await loadHiddenVideo(state.fileUrl);
             if (state.abortExport) return;
 
-            const w = renderVideo.videoWidth || 1280;
-            const h = renderVideo.videoHeight || 720;
+            // Try loading second decoder for zero-pause A/B ping-pong
+            if (keptSegs.length > 1) {
+              try {
+                videoB = await Promise.race([
+                  loadHiddenVideo(state.fileUrl),
+                  new Promise((_, rej) => window.setTimeout(() => rej(new Error("timeout")), 3500)),
+                ]);
+              } catch {
+                videoB = null;
+              }
+            }
+            if (state.abortExport) return;
+
+            // Ensure even dimensions for hardware H.264/VP8/VP9 encoders
+            const rawW = videoA.videoWidth || 1280;
+            const rawH = videoA.videoHeight || 720;
+            const w = rawW & ~1;
+            const h = rawH & ~1;
 
             const renderCanvas = document.createElement("canvas");
             renderCanvas.width = w;
@@ -2424,25 +2751,39 @@
             const videoStream = renderCanvas.captureStream(30);
 
             const AudioCtxCtor = window.AudioContext || window.webkitAudioContext;
-            let gainNode = null;
+            let gainA = null;
+            let gainB = null;
             const tracks = [...videoStream.getVideoTracks()];
 
             if (AudioCtxCtor) {
               renderAudioCtx = new AudioCtxCtor();
               if (renderAudioCtx.state === "suspended") await renderAudioCtx.resume();
-              const source = renderAudioCtx.createMediaElementSource(renderVideo);
-              gainNode = renderAudioCtx.createGain();
               const audioDest = renderAudioCtx.createMediaStreamDestination();
-              source.connect(gainNode);
-              gainNode.connect(audioDest);
+
+              const srcA = renderAudioCtx.createMediaElementSource(videoA);
+              gainA = renderAudioCtx.createGain();
+              srcA.connect(gainA);
+              gainA.connect(audioDest);
+
+              if (videoB) {
+                const srcB = renderAudioCtx.createMediaElementSource(videoB);
+                gainB = renderAudioCtx.createGain();
+                gainB.gain.setValueAtTime(0, renderAudioCtx.currentTime);
+                srcB.connect(gainB);
+                gainB.connect(audioDest);
+              }
+
               audioDest.stream.getAudioTracks().forEach((t) => tracks.push(t));
             }
 
             combinedStream = new MediaStream(tracks);
-            const mimeType = pickSupportedMime();
+            const mimeType = pickSupportedMime(state.exportFormat);
+            // Scale bitrate to native resolution so quality is never lost
+            const pixels = w * h;
+            const targetBitrate = pixels >= 1920 * 1080 ? 10000000 : pixels >= 1280 * 720 ? 6500000 : 4000000;
             recorder = mimeType
-              ? new MediaRecorder(combinedStream, { mimeType, videoBitsPerSecond: 6000000 })
-              : new MediaRecorder(combinedStream, { videoBitsPerSecond: 6000000 });
+              ? new MediaRecorder(combinedStream, { mimeType, videoBitsPerSecond: targetBitrate })
+              : new MediaRecorder(combinedStream, { videoBitsPerSecond: targetBitrate });
 
             const chunks = [];
             recorder.ondataavailable = (ev) => {
@@ -2456,13 +2797,28 @@
             let processedKept = 0;
 
             const smoothMode = state.smoothCut;
-            const audioFadeSec = smoothMode === "on" ? 0.05 : smoothMode === "auto" ? 0.035 : 0;
-            const videoBlendMs = smoothMode === "on" ? 85 : smoothMode === "auto" ? 55 : 0;
+            const audioFadeSec = smoothMode === "on" ? 0.045 : smoothMode === "auto" ? 0.03 : 0;
+            const videoBlendMs = smoothMode === "on" ? 80 : smoothMode === "auto" ? 50 : 0;
             let hasPrevFrame = false;
+
+            let nextPreseekPromise = null;
+            let preseekedIdx = -1;
+
+            const startPreseek = (targetVideo, segIdx) => {
+              if (!targetVideo || segIdx >= keptSegs.length) return null;
+              preseekedIdx = segIdx;
+              return seekVideoAsync(targetVideo, keptSegs[segIdx].start, 3000);
+            };
 
             for (let i = 0; i < keptSegs.length; i++) {
               if (state.abortExport) break;
               const seg = keptSegs[i];
+              const useB = Boolean(videoB && i % 2 === 1);
+              const activeVid = useB ? videoB : videoA;
+              const standbyVid = videoB ? (useB ? videoA : videoB) : null;
+              const activeGain = useB ? gainB : gainA;
+              const standbyGain = videoB ? (useB ? gainA : gainB) : null;
+
               const prevSeg = i > 0 ? keptSegs[i - 1] : null;
               const hadCutBefore = prevSeg ? seg.start - prevSeg.end > 0.02 : false;
               const applySmoothIn =
@@ -2476,34 +2832,75 @@
                     ? i < keptSegs.length - 1 && hadCutAfter
                     : false;
 
-              exportStatusText.textContent = `Rendering clip ${i + 1} of ${keptSegs.length} (silent)...`;
+              exportStatusText.textContent = `Rendering clip ${i + 1} of ${keptSegs.length} (${videoB ? "continuous" : "synced"})...`;
 
-              await seekVideoAsync(renderVideo, seg.start, 3000);
+              // Check if activeVid is already pre-seeked to seg.start
+              let needPauseForSeek = false;
+              if (videoB && preseekedIdx === i && nextPreseekPromise) {
+                if (Math.abs(activeVid.currentTime - seg.start) > 0.05) {
+                  needPauseForSeek = true;
+                }
+              } else {
+                needPauseForSeek = true;
+              }
+
+              if (needPauseForSeek) {
+                if (recorderStarted && recorder.state === "recording" && typeof recorder.pause === "function") {
+                  recorder.pause();
+                }
+                if (renderAudioCtx && renderAudioCtx.state === "running") {
+                  await renderAudioCtx.suspend().catch(() => {});
+                }
+                if (videoB && preseekedIdx === i && nextPreseekPromise) {
+                  await nextPreseekPromise;
+                } else {
+                  await seekVideoAsync(activeVid, seg.start, 3000);
+                }
+              } else if (nextPreseekPromise) {
+                await nextPreseekPromise;
+              }
               if (state.abortExport) break;
+
+              // Immediately start pre-seeking standbyVid for the NEXT clip while activeVid plays!
+              nextPreseekPromise = standbyVid && i + 1 < keptSegs.length ? startPreseek(standbyVid, i + 1) : null;
+
+              if (standbyGain && renderAudioCtx) {
+                const tNow = renderAudioCtx.currentTime;
+                standbyGain.gain.cancelScheduledValues(tNow);
+                standbyGain.gain.setValueAtTime(0, tNow);
+              }
+
+              if (needPauseForSeek && renderAudioCtx && renderAudioCtx.state === "suspended") {
+                await renderAudioCtx.resume().catch(() => {});
+              }
+
+              if (activeGain && renderAudioCtx) {
+                const nowCtx = renderAudioCtx.currentTime;
+                activeGain.gain.cancelScheduledValues(nowCtx);
+                if (applySmoothIn && audioFadeSec > 0 && seg.end - seg.start > audioFadeSec * 2.2) {
+                  activeGain.gain.setValueAtTime(0.0001, nowCtx);
+                  activeGain.gain.linearRampToValueAtTime(1.0, nowCtx + audioFadeSec);
+                } else {
+                  activeGain.gain.setValueAtTime(1.0, nowCtx);
+                }
+              }
 
               rCtx.globalAlpha = 1;
               if (applySmoothIn && hasPrevFrame && videoBlendMs > 0) {
                 rCtx.drawImage(prevCanvas, 0, 0, w, h);
               } else {
-                rCtx.drawImage(renderVideo, 0, 0, w, h);
+                rCtx.drawImage(activeVid, 0, 0, w, h);
               }
 
-              if (gainNode && renderAudioCtx) {
-                const nowCtx = renderAudioCtx.currentTime;
-                gainNode.gain.cancelScheduledValues(nowCtx);
-                if (applySmoothIn && audioFadeSec > 0 && seg.end - seg.start > audioFadeSec * 2.2) {
-                  gainNode.gain.setValueAtTime(0.0001, nowCtx);
-                  gainNode.gain.linearRampToValueAtTime(1.0, nowCtx + audioFadeSec);
-                } else {
-                  gainNode.gain.setValueAtTime(1.0, nowCtx);
-                }
+              await activeVid.play();
+              if (needPauseForSeek) {
+                await waitForNextDecodedFrame(activeVid, 160);
               }
 
-              await renderVideo.play();
               if (!recorderStarted) {
                 recorder.start(250);
                 recorderStarted = true;
-              } else if (recorder.state === "paused") {
+              } else if (recorder.state === "paused" && typeof recorder.resume === "function") {
                 recorder.resume();
               }
 
@@ -2513,12 +2910,12 @@
               await new Promise((resolve) => {
                 let rafId = 0;
                 const step = () => {
-                  if (state.abortExport || !renderVideo) {
+                  if (state.abortExport || !activeVid) {
                     cancelAnimationFrame(rafId);
                     resolve();
                     return;
                   }
-                  const cur = renderVideo.currentTime;
+                  const cur = activeVid.currentTime;
                   const elapsedMs = performance.now() - segStartPerf;
 
                   if (applySmoothIn && hasPrevFrame && videoBlendMs > 0 && elapsedMs < videoBlendMs) {
@@ -2526,29 +2923,29 @@
                     rCtx.globalAlpha = 1;
                     rCtx.drawImage(prevCanvas, 0, 0, w, h);
                     rCtx.globalAlpha = alpha;
-                    rCtx.drawImage(renderVideo, 0, 0, w, h);
+                    rCtx.drawImage(activeVid, 0, 0, w, h);
                     rCtx.globalAlpha = 1;
                   } else {
                     rCtx.globalAlpha = 1;
-                    rCtx.drawImage(renderVideo, 0, 0, w, h);
+                    rCtx.drawImage(activeVid, 0, 0, w, h);
                   }
 
                   if (
                     !fadeOutScheduled &&
                     applySmoothOut &&
                     audioFadeSec > 0 &&
-                    gainNode &&
+                    activeGain &&
                     renderAudioCtx &&
                     seg.end - cur <= audioFadeSec + 0.015
                   ) {
                     fadeOutScheduled = true;
                     const nowCtx = renderAudioCtx.currentTime;
-                    gainNode.gain.cancelScheduledValues(nowCtx);
-                    gainNode.gain.setValueAtTime(gainNode.gain.value, nowCtx);
-                    gainNode.gain.linearRampToValueAtTime(0.0001, nowCtx + audioFadeSec);
+                    activeGain.gain.cancelScheduledValues(nowCtx);
+                    activeGain.gain.setValueAtTime(activeGain.gain.value, nowCtx);
+                    activeGain.gain.linearRampToValueAtTime(0.0001, nowCtx + audioFadeSec);
                   }
 
-                  if (renderVideo.ended || cur >= seg.end - 0.015) {
+                  if (activeVid.ended || cur >= seg.end - 0.015) {
                     cancelAnimationFrame(rafId);
                     resolve();
                     return;
@@ -2559,12 +2956,16 @@
               });
 
               if (pCtx && (smoothMode === "on" || smoothMode === "auto")) {
-                pCtx.drawImage(renderVideo, 0, 0, w, h);
+                pCtx.drawImage(activeVid, 0, 0, w, h);
                 hasPrevFrame = true;
               }
 
-              renderVideo.pause();
-              if (recorder.state === "recording") recorder.pause();
+              activeVid.pause();
+              if (activeGain && renderAudioCtx) {
+                const tEnd = renderAudioCtx.currentTime;
+                activeGain.gain.cancelScheduledValues(tEnd);
+                activeGain.gain.setValueAtTime(0, tEnd);
+              }
 
               processedKept += Math.max(0, seg.end - seg.start);
               const pct = Math.min(99, Math.round((processedKept / Math.max(0.1, totalKept)) * 100));
@@ -2598,7 +2999,7 @@
             }
           } catch (err) {
             console.error(err);
-            exportStatusText.textContent = "Export error: try shorter clips or reload video.";
+            exportStatusText.textContent = "Export error: try WebM format or reload video.";
             if (recorder && recorder.state !== "inactive") {
               try {
                 recorder.stop();
@@ -2606,11 +3007,13 @@
             }
           } finally {
             if (combinedStream) combinedStream.getTracks().forEach((t) => t.stop());
-            if (renderVideo) {
-              renderVideo.pause();
-              renderVideo.removeAttribute("src");
-              renderVideo.load();
-            }
+            [videoA, videoB].forEach((v) => {
+              if (v) {
+                v.pause();
+                v.removeAttribute("src");
+                v.load();
+              }
+            });
             if (renderAudioCtx && renderAudioCtx.state !== "closed") {
               await renderAudioCtx.close().catch(() => {});
             }
