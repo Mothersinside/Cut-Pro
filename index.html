@@ -786,10 +786,36 @@
 
       .export-preview-wrap video {
         width: 100%;
-        max-height: 210px;
+        max-height: 200px;
         display: block;
         object-fit: contain;
         background: #040406;
+      }
+
+      .export-jump-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 6px 8px;
+        background: #0e1015;
+        border-top: 1px solid var(--border-hair);
+      }
+
+      .export-map-label {
+        font-family: var(--mono);
+        font-size: 10px;
+        color: var(--text-secondary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .export-jump-bar .btn {
+        height: 26px;
+        padding: 0 10px;
+        font-size: 10.5px;
+        flex-shrink: 0;
       }
 
       .toast {
@@ -1173,6 +1199,12 @@
           </div>
           <div class="export-preview-wrap" id="exportPreviewWrap">
             <video id="exportPreviewVideo" controls playsinline></video>
+            <div class="export-jump-bar">
+              <span class="export-map-label" id="exportMapLabel">Original: 00:00.0</span>
+              <button class="btn btn-ghost" id="editSpotBtn" type="button" title="Jump timeline to this exact spot">
+                Edit This Spot
+              </button>
+            </div>
           </div>
           <div class="progress-track">
             <div class="progress-fill" id="exportProgressFill"></div>
@@ -1265,6 +1297,8 @@
         const exportPreviewWrap = $("exportPreviewWrap");
         const exportPreviewVideo = $("exportPreviewVideo");
         const downloadExportBtn = $("downloadExportBtn");
+        const exportMapLabel = $("exportMapLabel");
+        const editSpotBtn = $("editSpotBtn");
 
         let deferredInstallPrompt = null;
         const installHintText = $("installHintText");
@@ -2417,6 +2451,64 @@
 
         let exportResultUrl = null;
         let exportResultName = "cutpro_edit.mp4";
+        let exportKeptMap = [];
+
+        function buildExportKeptMap(keptSegs) {
+          const map = [];
+          let outCursor = 0;
+          for (const seg of keptSegs) {
+            const dur = Math.max(0, seg.end - seg.start);
+            map.push({
+              segId: seg.id,
+              origStart: seg.start,
+              origEnd: seg.end,
+              outStart: outCursor,
+              outEnd: outCursor + dur,
+            });
+            outCursor += dur;
+          }
+          exportKeptMap = map;
+        }
+
+        function mapExportTimeToOriginal(outSec) {
+          if (!exportKeptMap.length) return { origTime: state.currentTime, segId: state.selectedId, clipNum: 1 };
+          const t = Math.max(0, outSec || 0);
+          for (const item of exportKeptMap) {
+            if (t <= item.outEnd + 0.01) {
+              const offset = Math.max(0, Math.min(item.origEnd - item.origStart, t - item.outStart));
+              const clipIdx = state.segments.findIndex((s) => s.id === item.segId);
+              return {
+                origTime: item.origStart + offset,
+                segId: item.segId,
+                clipNum: clipIdx >= 0 ? clipIdx + 1 : 1,
+              };
+            }
+          }
+          const last = exportKeptMap[exportKeptMap.length - 1];
+          const clipIdx = state.segments.findIndex((s) => s.id === last.segId);
+          return {
+            origTime: last.origEnd,
+            segId: last.segId,
+            clipNum: clipIdx >= 0 ? clipIdx + 1 : 1,
+          };
+        }
+
+        function updateExportMapLabel() {
+          const mapped = mapExportTimeToOriginal(exportPreviewVideo.currentTime);
+          exportMapLabel.textContent = `Original: ${fmtTime(mapped.origTime)} (Clip #${mapped.clipNum})`;
+        }
+
+        exportPreviewVideo.addEventListener("timeupdate", updateExportMapLabel);
+        exportPreviewVideo.addEventListener("seeked", updateExportMapLabel);
+
+        editSpotBtn.addEventListener("click", () => {
+          const mapped = mapExportTimeToOriginal(exportPreviewVideo.currentTime);
+          exportPreviewVideo.pause();
+          exportModal.classList.remove("open");
+          if (mapped.segId) state.selectedId = mapped.segId;
+          seekTo(mapped.origTime);
+          showToast(`Jumped to ${fmtTime(mapped.origTime)} (Clip #${mapped.clipNum}) — ready to edit`);
+        });
 
         function resetExportPreview() {
           exportPreviewVideo.pause();
@@ -2425,6 +2517,7 @@
           exportPreviewWrap.classList.remove("show");
           downloadExportBtn.style.display = "none";
           startExportBtn.textContent = "Start Export";
+          exportMapLabel.textContent = "Original: 00:00.0";
           if (exportResultUrl) {
             URL.revokeObjectURL(exportResultUrl);
             exportResultUrl = null;
@@ -2439,6 +2532,7 @@
           exportPreviewWrap.classList.add("show");
           downloadExportBtn.style.display = "inline-flex";
           startExportBtn.textContent = "Re-render";
+          updateExportMapLabel();
           exportStatusText.textContent = `Ready (${(blob.size / (1024 * 1024)).toFixed(1)} MB · ${ext.toUpperCase()}) — Preview & Download`;
         }
 
@@ -3599,6 +3693,7 @@
           video.pause();
 
           resetExportPreview();
+          buildExportKeptMap(keptSegs);
           state.isExporting = true;
           state.abortExport = false;
           startExportBtn.disabled = true;
